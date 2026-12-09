@@ -1198,7 +1198,7 @@ services:
       - --dir
       - /data
       - --maxmemory
-      - 2560mb
+      - 3840mb
       - --maxmemory-policy
       - volatile-lru
     volumes:
@@ -1218,7 +1218,7 @@ services:
       resources:
         limits:
           cpus: "0.50"
-          memory: 3072M
+          memory: 4608M
         reservations:
           cpus: "0.10"
           memory: 128M

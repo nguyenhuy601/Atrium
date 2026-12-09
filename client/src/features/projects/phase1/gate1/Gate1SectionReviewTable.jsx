@@ -421,8 +421,9 @@ export default function Gate1SectionReviewTable({
         </div>
       ) : null}
 
+      <div className="group/addtable">
       <div
-        className={`relative ${GATE1_TABLE_BODY_HEIGHT_CLASS} rounded-md border bg-card text-foreground shadow-sm ${
+        className={`${GATE1_TABLE_BODY_HEIGHT_CLASS} rounded-md border bg-card text-foreground shadow-sm ${
           isWarnHeader ? 'border-amber-600/40' : 'border-emerald-600/40'
         }`}
       >
@@ -740,25 +741,28 @@ export default function Gate1SectionReviewTable({
         </div>
         {hasMore ? <div ref={sentinelRef} className="h-4 w-full" aria-hidden /> : null}
         </div>
-
-        {/* Không chừa dòng trống: hover đáy khung bảng → + trượt lên để thêm dữ liệu */}
+      </div>
+        {/* + nằm dưới khung bảng và trượt xuống — không phủ dòng cuối */}
         {allowAdd && !hasMore ? (
-          <div className="group/addzone absolute inset-x-0 bottom-0 z-[2] flex h-12 items-end justify-center pb-1.5">
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-card via-card/80 to-transparent opacity-0 transition-opacity duration-200 group-hover/addzone:opacity-100 group-focus-within/addzone:opacity-100" />
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => onAddRow(section)}
-              className="relative z-[1] flex h-8 w-8 translate-y-full items-center justify-center rounded-full border border-emerald-600/60 bg-emerald-50 text-lg font-semibold leading-none text-emerald-800 opacity-0 shadow-sm transition-all duration-200 ease-out hover:scale-110 hover:bg-emerald-100 focus-visible:translate-y-0 focus-visible:opacity-100 disabled:pointer-events-none disabled:opacity-40 group-hover/addzone:translate-y-0 group-hover/addzone:opacity-100 dark:bg-emerald-950/60 dark:text-emerald-100"
-              aria-label={labelOf(
-                t,
-                'requirements.phase1Gate1AddRowHint',
-                'Thêm dòng dữ liệu mới'
-              )}
-              title={labelOf(t, 'requirements.phase1Gate1AddRow', 'Thêm dòng')}
-            >
-              +
-            </button>
+          <div className="grid grid-rows-[0fr] transition-[grid-template-rows] duration-200 ease-out motion-reduce:grid-rows-[1fr] motion-reduce:transition-none group-hover/addtable:grid-rows-[1fr] group-focus-within/addtable:grid-rows-[1fr]">
+            <div className="min-h-0 overflow-hidden">
+              <div className="flex justify-center pb-0.5 pt-1.5">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => onAddRow(section)}
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-emerald-600/60 bg-emerald-50 text-lg font-semibold leading-none text-emerald-800 shadow-sm transition-[background-color,transform] duration-200 ease-out hover:bg-emerald-100 disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none dark:bg-emerald-950/60 dark:text-emerald-100"
+                  aria-label={labelOf(
+                    t,
+                    'requirements.phase1Gate1AddRowHint',
+                    'Thêm dòng dữ liệu mới'
+                  )}
+                  title={labelOf(t, 'requirements.phase1Gate1AddRow', 'Thêm dòng')}
+                >
+                  +
+                </button>
+              </div>
+            </div>
           </div>
         ) : null}
       </div>
