@@ -10,7 +10,7 @@ const {
   shouldAppendActivityLog,
   appendActivityLog,
   toPublicActivityLog,
-} = require('../src/run/activityLog');
+} = require('../src/run/progress/activityLog');
 
 describe('activityLog', () => {
   it('builds analyzing entry from activity + tools', () => {

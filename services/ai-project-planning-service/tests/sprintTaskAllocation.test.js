@@ -1,10 +1,10 @@
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
-const { buildSprintFacts, buildLlmSprintFacts } = require('../src/howSecs/sprint/sprintFacts');
-const { LLM_SHAPE } = require('../src/howSecs/sprint/sprintSchema');
-const { expandSprintAssignment } = require('../src/engines/expandSprintAssignment');
-const { validateSprintAllocation } = require('../src/engines/validateSprintAllocation');
-const { applyAllocationToSchedulePlan } = require('../src/engines/sprintAllocateFromPbis');
+const { buildSprintFacts, buildLlmSprintFacts } = require('../src/plan/schedule/sprint/prepare/sprintFacts');
+const { LLM_SHAPE } = require('../src/plan/schedule/sprint/schema/sprintSchema');
+const { expandSprintAssignment } = require('../src/plan/schedule/sprint/accept/expandSprintAssignment');
+const { validateSprintAllocation } = require('../src/plan/schedule/sprint/accept/validateSprintAllocation');
+const { applyAllocationToSchedulePlan } = require('../src/plan/schedule/sprint/accept/sprintAllocateFromPbis');
 
 function container() {
   return {
