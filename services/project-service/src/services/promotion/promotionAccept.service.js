@@ -28,6 +28,7 @@ const {
 const { assertRequirementPermission } = require('../requirementAccess.service');
 const { runInTransaction, enqueueReadyJobs, requeueFailedJobs } = require('./promotionStore.service');
 const { emitPromotionUpdate } = require('./promotionRealtime.service');
+const { invalidateResolveCacheForProject } = require('../projectAccess.service');
 
 const HEAL_JOB_KEYS = Object.freeze(['assignment']);
 
@@ -225,6 +226,8 @@ async function createPromotion({
     await enqueueReadyJobs(doc._id, { session });
     return doc;
   });
+  // Hub GET / permission caches still hold the Phase 1 lifecycle — the client refetches right after.
+  invalidateResolveCacheForProject(project._id);
   return ProjectPromotion.findById(promotion._id).select('-snapshot').lean();
 }
 

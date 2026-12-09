@@ -10,6 +10,7 @@ const { claimJob, touchJobHeartbeat, completeJob, failJob } = require('./promoti
 
 const HEARTBEAT_MS = 60 * 1000;
 const { emitPromotionUpdate } = require('./promotionRealtime.service');
+const { invalidateHubGetCacheForProject } = require('../../utils/project/projectHubGetCache');
 const { buildPromotionJobContext } = require('./materializers/promotionJobContext');
 const { runBoardJob } = require('./materializers/boardMaterializer');
 const { runAssignmentJob } = require('./materializers/assignmentMaterializer');
@@ -89,6 +90,7 @@ async function runPromotionJob({ promotionId, jobKey }) {
     clearInterval(heartbeat);
   }
 
+  invalidateHubGetCacheForProject(String(claimed.projectId));
   if (outcome?.justCompleted && outcome.promotion) await finalizePromotion(outcome.promotion);
   if (outcome?.promotion) await emitPromotionUpdate(outcome.promotion);
   return { ran: true };
