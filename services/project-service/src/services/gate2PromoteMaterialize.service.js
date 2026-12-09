@@ -1,9 +1,9 @@
 /**
- * After Gate2 board import — materialize Sprint (planned), DEPENDENCY + RISK PlanningArtifacts.
- * Pure builders exported for unit tests. RULE-03: never status=active.
+ * Gate 2 promotion materializers — Sprint (planned), DEPENDENCY + RISK PlanningArtifacts.
+ * Each runs as its own promotion job. Pure builders exported for unit tests.
+ * RULE-03: never status=active.
  */
 
-const { logger } = require('@enterprise/shared');
 const Sprint = require('../models/Sprint');
 const Task = require('../models/Task');
 const PlanningArtifact = require('../models/PlanningArtifact');
@@ -163,35 +163,41 @@ function buildRiskDraftsFromContainer(container) {
   return rows;
 }
 
-async function loadBlueprintIdMap({ projectId, boardId, importStats }) {
-  const fromStats =
-    importStats?.blueprintIdMap && typeof importStats.blueprintIdMap === 'object'
-      ? { ...importStats.blueprintIdMap }
-      : {};
-  if (Object.keys(fromStats).length) return fromStats;
-
-  const filter = {
-    projectId,
-    isActive: true,
-    blueprintTaskId: { $nin: [null, ''] },
-  };
-  if (boardId) filter.boardId = boardId;
-  const cards = await Task.find(filter).select('_id blueprintTaskId').lean();
-  const map = {};
-  for (const c of cards) {
-    const bp = String(c.blueprintTaskId || '').trim();
-    if (bp) map[bp] = String(c._id);
+/**
+ * Snapshot container with the analyses slices ensureAiAnalysisContainer drops.
+ * @param {object} packObj — frozen promotion snapshot (or pack lean)
+ */
+function containerForMaterialize(packObj) {
+  const raw = packObj?.aiAnalysis && typeof packObj.aiAnalysis === 'object' ? packObj.aiAnalysis : {};
+  const container = ensureAiAnalysisContainer(raw);
+  if (!container.analyses || typeof container.analyses !== 'object') container.analyses = {};
+  if (raw.analyses?.dependency && typeof raw.analyses.dependency === 'object') {
+    container.analyses.dependency = raw.analyses.dependency;
   }
-  return map;
+  if (raw.analyses?.risk && typeof raw.analyses.risk === 'object') {
+    container.analyses.risk = raw.analyses.risk;
+  }
+  container.planning = container.planning || {};
+  if (Array.isArray(raw.planning?.risks)) container.planning.risks = raw.planning.risks;
+  if (Array.isArray(raw.planning?.dependencies)) {
+    container.planning.dependencies = raw.planning.dependencies;
+  }
+  if (!container.planning.schedulePlan && raw.planning?.schedulePlan) {
+    container.planning.schedulePlan = raw.planning.schedulePlan;
+  }
+  return container;
 }
 
-async function upsertPlanningDraft({
-  organizationId,
-  projectId,
-  userId,
-  kind,
-  draft,
-}) {
+function traceFields(trace) {
+  if (!trace?.promotionId) return {};
+  return {
+    promotionId: trace.promotionId,
+    sourcePackId: trace.sourcePackId || null,
+    sourcePackHash: String(trace.sourcePackHash || '').slice(0, 64),
+  };
+}
+
+async function upsertPlanningDraft({ organizationId, projectId, userId, kind, draft, trace = null }) {
   const existing = await PlanningArtifact.findOne({
     projectId,
     kind,
@@ -215,231 +221,158 @@ async function upsertPlanningDraft({
     source: 'import',
     createdBy: userId,
     updatedBy: userId,
+    ...traceFields(trace),
     isActive: true,
   });
   return { created: true, id: String(doc._id) };
 }
 
+function escapeRegExp(s) {
+  return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 /**
- * Materialize HOW container slices after board import.
+ * Sprint Plan → Sprint (planned only, RULE-03) + link PBIs. Idempotent per goal hint.
  */
-async function materializeGate2HowArtifacts({
+async function materializeGate2Sprints({
   userId,
   organizationId,
   projectId,
   boardId,
   packId,
-  pack,
-  importStats = null,
-} = {}) {
-  const stats = {
-    sprintsCreated: 0,
-    sprintsSkipped: 0,
-    tasksSprintLinked: 0,
-    dependenciesSeeded: 0,
-    dependenciesSkipped: 0,
-    risksSeeded: 0,
-    risksSkipped: 0,
-    warnings: [],
-  };
-
-  const packObj = pack?.toObject ? pack.toObject() : pack;
-  const raw = packObj?.aiAnalysis && typeof packObj.aiAnalysis === 'object' ? packObj.aiAnalysis : {};
-  // ensureAiAnalysisContainer drops analyses.dependency / risk — merge back for materialize.
-  const container = ensureAiAnalysisContainer(raw);
-  if (!container.analyses || typeof container.analyses !== 'object') container.analyses = {};
-  if (raw.analyses?.dependency && typeof raw.analyses.dependency === 'object') {
-    container.analyses.dependency = raw.analyses.dependency;
-  }
-  if (raw.analyses?.risk && typeof raw.analyses.risk === 'object') {
-    container.analyses.risk = raw.analyses.risk;
-  }
-  if (Array.isArray(raw.planning?.risks)) {
-    container.planning = container.planning || {};
-    container.planning.risks = raw.planning.risks;
-  }
-  if (Array.isArray(raw.planning?.dependencies)) {
-    container.planning = container.planning || {};
-    container.planning.dependencies = raw.planning.dependencies;
-  }
-  const blueprintIdMap = await loadBlueprintIdMap({ projectId, boardId, importStats });
-
-  // Sprints (planned only)
-  const sprintDrafts = buildSprintDraftsFromSchedulePlan(
-    container.planning?.schedulePlan || raw.planning?.schedulePlan,
-    {
-      packId: String(packId || ''),
-    }
-  );
-  for (const draft of sprintDrafts) {
-    try {
-      let sprint = await Sprint.findOne({
+  container,
+  blueprintIdMap = {},
+  trace = null,
+}) {
+  const stats = { sprintsCreated: 0, sprintsSkipped: 0, tasksSprintLinked: 0, warnings: [] };
+  const drafts = buildSprintDraftsFromSchedulePlan(container?.planning?.schedulePlan, {
+    packId: String(packId || ''),
+  });
+  for (const draft of drafts) {
+    let sprint = await Sprint.findOne({
+      projectId,
+      boardId: boardId || null,
+      goal: new RegExp(`^\\[${escapeRegExp(draft.externalHint)}\\]`),
+    });
+    if (!sprint) {
+      sprint = await Sprint.findOne({
         projectId,
         boardId: boardId || null,
         name: draft.name,
         status: 'planned',
       });
-      if (!sprint) {
-        // Hint match via goal prefix for rename-safe idempotent
-        sprint = await Sprint.findOne({
-          projectId,
-          boardId: boardId || null,
-          goal: new RegExp(`^\\[${draft.externalHint.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\]`),
-          status: 'planned',
-        });
-      }
-      if (!sprint) {
-        const goalPrefix = `[${draft.externalHint}] `;
-        sprint = await Sprint.create({
-          organizationId,
-          projectId,
-          boardId: boardId || null,
-          name: draft.name,
-          goal: `${goalPrefix}${draft.goal || ''}`.slice(0, 2000),
-          startDate: draft.startDate ? new Date(draft.startDate) : null,
-          endDate: draft.endDate ? new Date(draft.endDate) : null,
-          status: 'planned',
-          createdBy: userId,
-        });
-        stats.sprintsCreated += 1;
-      } else {
-        stats.sprintsSkipped += 1;
-      }
-
-      if (draft.pbiIds.length) {
-        const mongoIds = draft.pbiIds
-          .map((bp) => blueprintIdMap[String(bp)])
-          .filter(Boolean);
-        const unresolved = draft.pbiIds.filter((bp) => !blueprintIdMap[String(bp)]);
-        if (unresolved.length) {
-          stats.warnings.push({
-            type: 'pbi_unmapped',
-            sprint: draft.name,
-            pbiIds: unresolved.slice(0, 20),
-          });
-        }
-        if (mongoIds.length) {
-          const res = await Task.updateMany(
-            {
-              projectId,
-              _id: { $in: mongoIds },
-              isActive: true,
-              $or: [{ sprintId: null }, { sprintId: { $exists: false } }],
-            },
-            { $set: { sprintId: sprint._id } }
-          );
-          stats.tasksSprintLinked += Number(res.modifiedCount || 0);
-        }
-      }
-    } catch (err) {
-      stats.warnings.push({ type: 'sprint_fail', message: err.message || String(err) });
-      logger.warn('[promote] gate2 materialize sprint fail', {
-        projectId: String(projectId),
-        message: String(err.message || err),
-      });
     }
-  }
-
-  const dependencyDrafts = buildDependencyDraftsFromContainer(container, { blueprintIdMap });
-  for (const draft of dependencyDrafts) {
-    try {
-      const r = await upsertPlanningDraft({
+    if (!sprint) {
+      sprint = await Sprint.create({
         organizationId,
         projectId,
-        userId,
-        kind: 'DEPENDENCY',
-        draft,
+        boardId: boardId || null,
+        name: draft.name,
+        goal: `[${draft.externalHint}] ${draft.goal || ''}`.slice(0, 2000),
+        startDate: draft.startDate ? new Date(draft.startDate) : null,
+        endDate: draft.endDate ? new Date(draft.endDate) : null,
+        status: 'planned',
+        createdBy: userId,
+        ...traceFields(trace),
       });
-      if (r.created) stats.dependenciesSeeded += 1;
-      else stats.dependenciesSkipped += 1;
-    } catch (err) {
-      stats.warnings.push({ type: 'dep_fail', key: draft.externalKey, message: err.message });
+      stats.sprintsCreated += 1;
+    } else {
+      stats.sprintsSkipped += 1;
     }
+
+    if (!draft.pbiIds.length) continue;
+    const mongoIds = draft.pbiIds.map((bp) => blueprintIdMap[String(bp)]).filter(Boolean);
+    const unresolved = draft.pbiIds.filter((bp) => !blueprintIdMap[String(bp)]);
+    if (unresolved.length) {
+      stats.warnings.push({ type: 'pbi_unmapped', sprint: draft.name, pbiIds: unresolved.slice(0, 20) });
+    }
+    if (!mongoIds.length) continue;
+    const res = await Task.updateMany(
+      {
+        projectId,
+        _id: { $in: mongoIds },
+        isActive: true,
+        $or: [{ sprintId: null }, { sprintId: { $exists: false } }],
+      },
+      { $set: { sprintId: sprint._id } }
+    );
+    stats.tasksSprintLinked += Number(res.modifiedCount || 0);
   }
+  return stats;
+}
 
-  // Execution Control Wave 0 — sync DEPENDENCY edges onto Task.dependsOn
-  try {
-    const { syncDependsOnFromEdges, snapshotBaselinesBulk } = require('./executionControl.service');
-    const edges = dependencyDrafts
-      .map((d) => d.structured)
-      .filter((s) => s && s.predecessorTaskId && s.successorTaskId);
-    const sync = await syncDependsOnFromEdges({ projectId, organizationId, edges });
-    stats.taskDependsOnSynced = sync.updated;
-
-    const Task = require('../models/Task');
-    const promotedTasks = await Task.find({
+/**
+ * Dependency Analysis → DEPENDENCY PlanningArtifacts + Task.dependsOn (Execution Control W0).
+ */
+async function materializeGate2Dependencies({
+  userId,
+  organizationId,
+  projectId,
+  container,
+  blueprintIdMap = {},
+  trace = null,
+}) {
+  const stats = { dependenciesSeeded: 0, dependenciesSkipped: 0, taskDependsOnSynced: 0 };
+  const drafts = buildDependencyDraftsFromContainer(container, { blueprintIdMap });
+  for (const draft of drafts) {
+    const r = await upsertPlanningDraft({
+      organizationId,
       projectId,
-      isActive: true,
-      blueprintTaskId: { $nin: [null, ''] },
-    })
-      .select('_id startDate dueDate estimateHours assigneeId sprintId baselineVersion')
-      .lean();
-    const snap = await snapshotBaselinesBulk(promotedTasks, {
-      source: 'gate2_promote',
-      promotedAt: new Date(),
+      userId,
+      kind: 'DEPENDENCY',
+      draft,
+      trace,
     });
-    stats.baselinesSnapshotted = snap.snapshotted;
-  } catch (err) {
-    stats.warnings.push({
-      type: 'execution_control_sync_fail',
-      message: err.message || String(err),
-    });
+    if (r.created) stats.dependenciesSeeded += 1;
+    else stats.dependenciesSkipped += 1;
   }
+  const { syncDependsOnFromEdges } = require('./executionControl.service');
+  const edges = drafts
+    .map((d) => d.structured)
+    .filter((s) => s && s.predecessorTaskId && s.successorTaskId);
+  const sync = await syncDependsOnFromEdges({ projectId, organizationId, edges });
+  stats.taskDependsOnSynced = sync.updated;
+  return stats;
+}
 
+/**
+ * Risk Analysis → RISK PlanningArtifacts + one ProjectRisk (watching) per artifact.
+ */
+async function materializeGate2Risks({ userId, organizationId, projectId, container, trace = null }) {
+  const ProjectRisk = require('../models/ProjectRisk');
+  const { createOrUpdateRisk } = require('./executionControl.service');
+  const stats = { risksSeeded: 0, risksSkipped: 0, executionRisksSeeded: 0 };
   for (const draft of buildRiskDraftsFromContainer(container)) {
-    try {
-      const r = await upsertPlanningDraft({
-        organizationId,
-        projectId,
-        userId,
-        kind: 'RISK',
-        draft,
-      });
-      if (r.created) stats.risksSeeded += 1;
-      else stats.risksSkipped += 1;
-      // Wave risk — seed ProjectRisk draft from Gate2 RISK artifact
-      try {
-        const { createOrUpdateRisk } = require('./executionControl.service');
-        await createOrUpdateRisk({
-          organizationId,
-          projectId,
-          title: draft.title || draft.externalKey || 'Risk',
-          description: draft.summary || '',
-          createdBy: userId,
-          seedFromPlanningArtifactId: r?.artifact?._id || r?.doc?._id || null,
-          contingency: {
-            summary: draft.structured?.mitigation || draft.structured?.contingency || '',
-            actions: [],
-          },
-          triggers: [
-            {
-              kind: 'confirm',
-              conditionKey: 'manual_confirm',
-              description: 'Confirm risk occurred',
-            },
-          ],
-        });
-        stats.executionRisksSeeded = (stats.executionRisksSeeded || 0) + 1;
-      } catch (seedErr) {
-        stats.warnings.push({
-          type: 'execution_risk_seed_fail',
-          key: draft.externalKey,
-          message: seedErr.message,
-        });
-      }
-    } catch (err) {
-      stats.warnings.push({ type: 'risk_fail', key: draft.externalKey, message: err.message });
-    }
+    const r = await upsertPlanningDraft({
+      organizationId,
+      projectId,
+      userId,
+      kind: 'RISK',
+      draft,
+      trace,
+    });
+    if (r.created) stats.risksSeeded += 1;
+    else stats.risksSkipped += 1;
+
+    const seeded = await ProjectRisk.exists({ projectId, seedFromPlanningArtifactId: r.id });
+    if (seeded) continue;
+    await createOrUpdateRisk({
+      organizationId,
+      projectId,
+      title: draft.title || draft.externalKey || 'Risk',
+      description: draft.summary || '',
+      createdBy: userId,
+      seedFromPlanningArtifactId: r.id,
+      contingency: {
+        summary: draft.structured?.mitigation || draft.structured?.contingency || '',
+        actions: [],
+      },
+      triggers: [
+        { kind: 'confirm', conditionKey: 'manual_confirm', description: 'Confirm risk occurred' },
+      ],
+    });
+    stats.executionRisksSeeded += 1;
   }
-
-  logger.info('[promote] gate2 materialize', {
-    projectId: String(projectId),
-    sprintsCreated: stats.sprintsCreated,
-    dependenciesSeeded: stats.dependenciesSeeded,
-    risksSeeded: stats.risksSeeded,
-    tasksSprintLinked: stats.tasksSprintLinked,
-  });
-
   return stats;
 }
 
@@ -447,7 +380,10 @@ module.exports = {
   buildSprintDraftsFromSchedulePlan,
   buildDependencyDraftsFromContainer,
   buildRiskDraftsFromContainer,
-  materializeGate2HowArtifacts,
+  containerForMaterialize,
+  materializeGate2Sprints,
+  materializeGate2Dependencies,
+  materializeGate2Risks,
   pickDependencyEdges,
   textOf,
 };

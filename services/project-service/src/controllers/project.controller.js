@@ -11,6 +11,7 @@ const {
   toProjectClosureReportView,
 } = require('../utils/project/projectClosureReportView');
 const { bodyWithoutIdentity } = require('../utils/common/trustedPayload');
+const { loadLatestPromotionSlim } = require('../services/promotion/promotionStatus.service');
 
 function asUserId(req) {
   return req.user?.id || req.userContext?.userId || '';
@@ -188,6 +189,14 @@ async function getProject(req, res) {
       shaped = await projectCloseService.ensureClosureReportUserSlices(shaped);
     } else if (isHubView(view)) {
       shaped = toProjectHubView(data);
+    }
+    if (!isClosureReportView(view)) {
+      shaped = {
+        ...shaped,
+        executionPromotion: await loadLatestPromotionSlim(projectId, {
+          projectStatus: shaped?.status,
+        }),
+      };
     }
     const handlerMs = Date.now() - tHandler;
     if (isHubView(view)) {

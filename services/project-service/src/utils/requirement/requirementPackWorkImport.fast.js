@@ -34,18 +34,10 @@ const {
   partitionWaveByFailedAncestors,
 } = require('./requirementPackWorkImport.bulkPlan');
 
+const { toImportTaskDate } = require('./importTaskDate');
+
 const IMPORT_HOURS_RATIONALE = 'requirement_pack_import';
 const LARGE_PACK_WARN_ROWS = 200;
-
-/** Blueprint dateKey (YYYY-MM-DD) or Date → Mongo Date (UTC noon). */
-function toImportTaskDate(value) {
-  if (value == null || value === '') return null;
-  if (value instanceof Date && !Number.isNaN(value.getTime())) return value;
-  const key = String(value).trim().match(/^(\d{4}-\d{2}-\d{2})/)?.[1];
-  if (key) return new Date(`${key}T12:00:00.000Z`);
-  const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? null : d;
-}
 
 function parseOid(raw) {
   const s = String(raw || '').trim();
@@ -293,6 +285,20 @@ function buildPlanningDoc(ctx, userId, entry) {
     ...(assigneeOid ? { assigneeId: assigneeOid } : {}),
     ...(startDate ? { startDate } : {}),
     ...(dueDate ? { dueDate } : {}),
+    ...(entry.blueprintTaskId
+      ? { blueprintTaskId: String(entry.blueprintTaskId).trim().slice(0, 120) }
+      : {}),
+    ...traceDocFields(ctx.trace),
+  };
+}
+
+/** Promotion lineage stamped on every doc of one Gate 2 promotion. */
+function traceDocFields(trace) {
+  if (!trace?.promotionId) return {};
+  return {
+    promotionId: parseOid(trace.promotionId),
+    sourcePackId: parseOid(trace.sourcePackId),
+    sourcePackHash: String(trace.sourcePackHash || '').slice(0, 64),
   };
 }
 
@@ -331,6 +337,7 @@ function buildCardDoc(ctx, userId, entry) {
     sourceFrKey: String(entry.sourceFrKey || '').trim().slice(0, 120),
     sourceUcKey: String(entry.sourceUcKey || '').trim().slice(0, 120),
     blueprintTaskId: String(entry.blueprintTaskId || '').trim().slice(0, 120),
+    ...traceDocFields(ctx.trace),
     aiGenerated: true,
     isActive: true,
     status: 'todo',
@@ -522,7 +529,7 @@ async function importRequirementPackWorkItemsFast(input) {
  */
 async function importBlueprintWorkItemsFast(input) {
   const startMs = Date.now();
-  const { userId, pack, project, boardId, listId, blueprintPlan } = input;
+  const { userId, pack, project, boardId, listId, blueprintPlan, trace = null } = input;
   const projectId = String(project?._id || project?.projectId || '').trim();
   const boardIdStr = String(boardId || project?.defaultBoardId || '').trim();
   if (!projectId || !boardIdStr) {
@@ -538,6 +545,7 @@ async function importBlueprintWorkItemsFast(input) {
     listId,
     projectId,
   });
+  ctx.trace = trace;
 
   const plan = planBlueprintImport(rows, {
     ...nestValidators(ctx),
@@ -570,6 +578,7 @@ async function importBlueprintWorkItemsFast(input) {
     cards: counts.cards,
     assigned: counts.assigned,
     skipped: plan.skipped + failed.length,
+    failedCount: failed.length,
     warnings,
     durationMs: Date.now() - startMs,
     source: 'blueprint',

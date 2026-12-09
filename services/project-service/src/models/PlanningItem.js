@@ -1,4 +1,5 @@
 const mongoose = require('../db');
+const { promotionTraceFields } = require('./promotionTraceFields');
 const {
   PLANNING_ITEM_TYPES,
   PLANNING_ITEM_STATUSES,
@@ -99,6 +100,14 @@ const planningItemSchema = new mongoose.Schema(
       default: null,
       index: true,
     },
+    /** HOW blueprint node id (epic/feature) — Gate2 promote idMap. */
+    blueprintTaskId: {
+      type: String,
+      trim: true,
+      default: '',
+      maxlength: 120,
+    },
+    ...promotionTraceFields(),
     isActive: {
       type: Boolean,
       default: true,

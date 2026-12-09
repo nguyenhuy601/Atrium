@@ -1,4 +1,5 @@
 const mongoose = require('../db');
+const { promotionTraceFields } = require('./promotionTraceFields');
 
 // CẤM populate User/Organization/Server/Document — các model không đăng ký trong task-service.
 // Dùng HTTP client hoặc enrich DTO sau query .lean().
@@ -189,6 +190,7 @@ const taskSchema = new mongoose.Schema(
       maxlength: 120,
       index: true,
     },
+    ...promotionTraceFields(),
     /** Plan C — dedupe stamp for ready_to_done_proposed notify. */
     readyToDoneNotifiedAt: {
       type: Date,

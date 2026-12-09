@@ -445,8 +445,9 @@ async function createProjectFromPack(req, res) {
       forceApprove: Boolean(req.body?.forceApprove),
       overrideReason: String(req.body?.overrideReason || '').trim(),
       idempotencyKey: req.body?.idempotencyKey || null,
+      retryJobKeys: Array.isArray(req.body?.retryJobKeys) ? req.body.retryJobKeys : [],
     });
-    return res.status(201).json({ success: true, data });
+    return res.status(data?.accepted ? 202 : 201).json({ success: true, data });
   } catch (err) {
     return jsonError(res, err);
   }

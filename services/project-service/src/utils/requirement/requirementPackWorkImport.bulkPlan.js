@@ -178,6 +178,7 @@ function planBlueprintImport(rows = [], options = {}) {
             assigneeId,
             startDate: row.startDate || null,
             dueDate: row.dueDate || null,
+            blueprintTaskId,
           },
         });
         state.idMap.set(blueprintTaskId, {

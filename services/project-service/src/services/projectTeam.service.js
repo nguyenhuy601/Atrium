@@ -14,7 +14,12 @@ const { fetchEnabledProjectRoleKeys } = require('../clients/orgMasterData.client
 const { assertResolvedProjectRoleKeys } = require('../utils/project/assertResolvedProjectRoleKeys');
 const { enrichMembershipUserLabels } = require('../utils/common/userProfileLabels');
 const { createTtlCoalesceCache } = require('../utils/ttlCoalesceCache');
-const { seedPermissionsForRoleKey } = require('../utils/project/projectPermissionMatrix');
+const {
+  seedPermissionsForRoleKey,
+  defaultGrantMarksForSeed,
+  planDefaultGrantBackfill,
+  DEFAULT_GRANT_BACKFILLS_BY_ROLE_KEY,
+} = require('../utils/project/projectPermissionMatrix');
 const {
   isCreatorDefaultEditorAcl,
   isCreatorDefaultEditorMembership,
@@ -48,6 +53,46 @@ async function ensureProjectRoleIndexes() {
 
 function orgDefaultFilter(organizationId, extra = {}) {
   return { organizationId, projectId: null, ...extra };
+}
+
+/** Clone keeps the template's revoke decisions: its marks carry over with its permissions. */
+function inheritedDefaultGrantMarks(roleKey, permissions, templateMarks) {
+  const marks = new Set(defaultGrantMarksForSeed(roleKey, permissions));
+  for (const m of Array.isArray(templateMarks) ? templateMarks : []) marks.add(String(m));
+  return [...marks];
+}
+
+/**
+ * One-time default grants (e.g. members:manage for product_owner) on already stored roles.
+ * Stamps a mark per grant so a later revoke in the matrix stays revoked.
+ */
+async function backfillDefaultRoleGrants() {
+  const roleKeys = Object.keys(DEFAULT_GRANT_BACKFILLS_BY_ROLE_KEY);
+  const marks = roleKeys.flatMap((k) => DEFAULT_GRANT_BACKFILLS_BY_ROLE_KEY[k].map((g) => g.mark));
+  const rows = await ProjectRole.find({
+    key: { $in: roleKeys },
+    permissionDefaultGrants: { $not: { $all: marks } },
+  })
+    .select('_id key projectId permissions permissionDefaultGrants')
+    .lean();
+
+  const ops = [];
+  for (const row of rows) {
+    const plan = planDefaultGrantBackfill(row);
+    if (!plan.addMarks.length) continue;
+    const update = { $addToSet: { permissionDefaultGrants: { $each: plan.addMarks } } };
+    if (plan.addPermissions.length) {
+      update.$addToSet.permissions = { $each: plan.addPermissions };
+    }
+    ops.push({ updateOne: { filter: { _id: row._id }, update } });
+  }
+  if (ops.length) await ProjectRole.bulkWrite(ops, { ordered: false });
+
+  const touchedProjects = new Set(
+    rows.map((r) => (r.projectId ? String(r.projectId) : '')).filter(Boolean)
+  );
+  for (const pid of touchedProjects) invalidateProjectRolesListCache(pid);
+  return { scanned: rows.length, updated: ops.length };
 }
 
 function invalidateProjectRolesListCache(projectId) {
@@ -89,6 +134,7 @@ async function ensureOrgProjectRoles(organizationId) {
             canAssign: def.canAssign,
             sortOrder: def.sortOrder,
             permissions: def.permissions || [],
+            permissionDefaultGrants: defaultGrantMarksForSeed(def.key, def.permissions || []),
           },
         },
         { upsert: true, returnDocument: 'after' }
@@ -209,13 +255,15 @@ async function cloneOrgRolesToProject(projectId, organizationId) {
   for (const def of defs) {
     const key = String(def.key || '').trim();
     if (existingByKey.has(key)) continue;
+    const permissions = seedPermissionsForRoleKey(key, def.permissions);
     toInsert.push({
       organizationId: oid,
       projectId: pid,
       key,
       label: def.label,
       canAssign: Boolean(def.canAssign),
-      permissions: seedPermissionsForRoleKey(key, def.permissions),
+      permissions,
+      permissionDefaultGrants: inheritedDefaultGrantMarks(key, permissions, def.permissionDefaultGrants),
       isSystem: Boolean(def.isSystem),
       sortOrder: Number(def.sortOrder) || 100,
     });
@@ -336,6 +384,11 @@ async function ensureProjectRoleKey(projectId, organizationId, roleKey) {
         label: orgRole.label,
         canAssign: Boolean(orgRole.canAssign),
         permissions: Array.isArray(orgRole.permissions) ? [...orgRole.permissions] : [],
+        permissionDefaultGrants: inheritedDefaultGrantMarks(
+          canonical,
+          orgRole.permissions,
+          orgRole.permissionDefaultGrants
+        ),
         isSystem: Boolean(orgRole.isSystem),
         sortOrder: Number(orgRole.sortOrder) || 100,
       },
@@ -635,6 +688,8 @@ async function setUserProjectRoles({
   skipEnsureRoles = false,
   /** Create path already validated roles via intake / master-data suggest */
   skipMasterDataCheck = false,
+  /** Gate 2 promote: the confirmed HOW plan already authorizes delivery members (RULE-14 off) */
+  skipPlanBaselineGate = false,
   /** Caller records a coarser audit (e.g. project.created) */
   skipAudit = false,
   /** New project seed — skip before-roles read (always empty) */
@@ -874,7 +929,7 @@ async function setUserProjectRoles({
 
   /** RULE-14 — delivery roles trước Plan Baseline */
   let rule14Warning = null;
-  if (!assumeNewMember && !skipEnsureRoles) {
+  if (!assumeNewMember && !skipEnsureRoles && !skipPlanBaselineGate) {
     try {
       const {
         evaluateMemberAddBeforePlanBaseline,
@@ -1084,6 +1139,7 @@ async function ensurePmMembershipFromBrief({ boardId, projectId, pmUserId, added
 
 module.exports = {
   ensureOrgProjectRoles,
+  backfillDefaultRoleGrants,
   getRoleByKey,
   cloneOrgRolesToProject,
   ensureProjectRolesCloned,

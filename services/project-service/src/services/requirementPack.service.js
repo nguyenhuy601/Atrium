@@ -24,12 +24,6 @@ const { XLSX_MIME } = require('../utils/requirement/requirementExcelPreview');
 const { ensurePackPreviewViews } = require('../utils/requirement/requirementPackPreviewFallback');
 const { normalizePackView } = require('../utils/requirement/requirementPackViews');
 const { assertCanSoftDeleteRequirementPack } = require('../utils/requirement/requirementPackDelete');
-const {
-  importRequirementPackWorkItems,
-  seedProjectMembersFromAssignees,
-} = require('./requirementPackWorkImport.service');
-const { normalizeCreatePackLeafAssignments } = require('../utils/requirement/requirementPackWorkImport.utils');
-
 /** Intake roster so createProject assertIntakeLeadRoster passes (edit later in Hub). */
 const CREATE_FROM_PACK_ROSTER_KEYS = Object.freeze([
   'product_owner',
@@ -957,12 +951,11 @@ async function createProjectFromRequirementPack({
   startDate: startDateOverride,
   dueDate: dueDateOverride,
   importWorkItems = false,
-  leafAssignments = [],
-  applyAssignees = true,
   taskIds = null,
   forceApprove = false,
   overrideReason = '',
   idempotencyKey = null,
+  retryJobKeys = [],
   skipCreateProjectPermission = false,
 }) {
   const pack = await RequirementPack.findOne({ _id: packId, organizationId, isActive: true });
@@ -1028,12 +1021,11 @@ async function createProjectFromRequirementPack({
       organizationId,
       packId,
       importWorkItems,
-      applyAssignees,
-      leafAssignments,
       taskIds,
       forceApprove,
       overrideReason,
       idempotencyKey,
+      retryJobKeys,
       skipCreateProjectPermission,
     });
   }
@@ -1066,31 +1058,6 @@ async function createProjectFromRequirementPack({
   });
 
   const projectId = project?._id || project?.projectId;
-  const boardId = project?.defaultBoardId || project?.board?._id;
-
-  const normalizedLeafAssignments = normalizeCreatePackLeafAssignments(leafAssignments);
-  const shouldImport = Boolean(importWorkItems);
-
-  let importStats = null;
-  if (shouldImport) {
-    importStats = await importRequirementPackWorkItems({
-      userId,
-      organizationId,
-      pack: pack.toObject(),
-      project,
-      boardId,
-      leafAssignments: normalizedLeafAssignments,
-      applyAssignees,
-      taskIds,
-    });
-    await seedProjectMembersFromAssignees({
-      userId,
-      projectId,
-      boardId,
-      pack: pack.toObject(),
-      leafAssignments: normalizedLeafAssignments,
-    });
-  }
 
   const linked = await RequirementPack.findOneAndUpdate(
     {
@@ -1121,68 +1088,17 @@ async function createProjectFromRequirementPack({
     throw err;
   }
 
-  let analysisSeed = null;
-  {
-    const { seedArtifactsFromRequirementPack, linkPackDocumentsToProject } = require('./analysis.service');
-    try {
-      analysisSeed = await seedArtifactsFromRequirementPack({
-        userId,
-        projectId,
-        pack: linked.toObject(),
-      });
-    } catch (seedErr) {
-      logger.warn('[requirement] analysis artifact seed failed', {
-        projectId: String(projectId),
-        packId: String(packId),
-        message: String(seedErr?.message || seedErr),
-      });
-    }
-    try {
-      const linkedDocs = await linkPackDocumentsToProject({
-        organizationId,
-        packId,
-        projectId,
-      });
-      analysisSeed = {
-        ...(analysisSeed && typeof analysisSeed === 'object' ? analysisSeed : {}),
-        linkedDocumentCount: linkedDocs.modified,
-      };
-    } catch (linkErr) {
-      logger.warn('[requirement] link pack documents failed', {
-        projectId: String(projectId),
-        packId: String(packId),
-        message: String(linkErr?.message || linkErr),
-      });
-    }
-  }
-
-  let howMaterialize = null;
-  try {
-    const { materializeGate2HowArtifacts } = require('./gate2PromoteMaterialize.service');
-    howMaterialize = await materializeGate2HowArtifacts({
-      userId,
-      organizationId,
-      projectId,
-      boardId: boardId ? String(boardId) : null,
-      packId,
-      pack: linked.toObject(),
-      importStats,
-    });
-  } catch (matErr) {
-    logger.warn('[requirement] gate2 how materialize failed', {
-      projectId: String(projectId),
-      message: String(matErr?.message || matErr),
-    });
-  }
-
-  return {
-    pack: attachPlanningReadiness(linked.toObject()),
-    project,
-    importStats,
-    analysisSeed,
-    howMaterialize,
-    linkedDocumentCount: analysisSeed?.linkedDocumentCount ?? 0,
-  };
+  // Pack now bound to the new project — materialize via the same async promotion as 1A.
+  const { promoteProjectFromGate2 } = require('./projectPromoteFromGate2.service');
+  return promoteProjectFromGate2({
+    userId,
+    organizationId,
+    packId,
+    importWorkItems: Boolean(importWorkItems),
+    taskIds,
+    idempotencyKey,
+    skipCreateProjectPermission: true,
+  });
 }
 
 /**

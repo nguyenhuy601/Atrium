@@ -2,6 +2,7 @@ require('dotenv').config();
 const app = require('./app');
 const { connectDB, connectRedis, disconnectDB, disconnectRedis, logger } = require('@enterprise/shared');
 const { runTaskFromFileWorkerLoop, stopTaskFromFileWorker } = require('./workers/taskFromFileWorker');
+const { runPromotionWorkerLoop, stopPromotionWorker } = require('./workers/promotionWorker');
 const {
   startSprintAutoCompleteRemindersJob,
   stopSprintAutoCompleteRemindersJob,
@@ -44,7 +45,16 @@ connectDB()
       logger.warn('[TestCase] createIndexes failed: %s', err?.message || err);
     }
 
+    try {
+      const { backfillDefaultRoleGrants } = require('./services/projectTeam.service');
+      const grants = await backfillDefaultRoleGrants();
+      logger.info('[ProjectRole] default grant backfill scanned=%d updated=%d', grants.scanned, grants.updated);
+    } catch (err) {
+      logger.warn('[ProjectRole] default grant backfill failed: %s', err?.message || err);
+    }
+
     runTaskFromFileWorkerLoop();
+    runPromotionWorkerLoop();
     const autoTestCaseTimer = setInterval(() => {
       drainAutoTestCases().catch((error) => logger.error('auto test case worker: %s', error.message));
     }, 5000);
@@ -74,6 +84,11 @@ connectDB()
           await stopTaskFromFileWorker();
         } catch (e) {
           logger.error('stopTaskFromFileWorker', e.message);
+        }
+        try {
+          await stopPromotionWorker();
+        } catch (e) {
+          logger.error('stopPromotionWorker', e.message);
         }
         try {
           await disconnectRedis();

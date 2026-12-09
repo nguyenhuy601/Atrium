@@ -1,4 +1,5 @@
 const mongoose = require('../db');
+const { promotionTraceFields } = require('./promotionTraceFields');
 
 const sprintSchema = new mongoose.Schema(
   {
@@ -94,6 +95,7 @@ const sprintSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       required: true,
     },
+    ...promotionTraceFields(),
   },
   { timestamps: true }
 );

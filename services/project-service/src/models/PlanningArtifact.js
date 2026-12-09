@@ -1,4 +1,5 @@
 const mongoose = require('../db');
+const { promotionTraceFields } = require('./promotionTraceFields');
 const {
   PLANNING_ARTIFACT_KINDS,
   PLANNING_ARTIFACT_STATUSES,
@@ -77,6 +78,7 @@ const planningArtifactSchema = new mongoose.Schema(
       default: null,
       index: true,
     },
+    ...promotionTraceFields(),
     isActive: { type: Boolean, default: true, index: true },
   },
   { timestamps: true }

@@ -83,6 +83,8 @@ import {
 } from './useProjectHubQueries';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../../../lib/queryKeys';
+import ProjectHubPromotionPanel from './ProjectHubPromotionPanel';
+import { useProjectPromotionRealtime } from './useProjectPromotionRealtime';
 
 function FilesPanel({ files, t }) {
   return (
@@ -305,6 +307,7 @@ export default function ProjectHubShell({
   });
   const { data: projectQueryData = null } = useProjectHubProject(projectId);
   const projectPayload = projectQueryData ?? overviewPayload?.project ?? null;
+  useProjectPromotionRealtime(projectId);
   // Fail-closed: không mở CTA manage khi thiếu capabilities payload (tránh canManage fallback lệch role).
   const hubCaps = useMemo(
     () => resolveHubCapabilities(projectPayload, { canManageFallback: false }),
@@ -1087,6 +1090,13 @@ export default function ProjectHubShell({
           {t('workspace.projectHubSummaryOnlyBanner')}
         </div>
       ) : null}
+
+      <ProjectHubPromotionPanel
+        projectId={projectId}
+        organizationId={organizationId || projectPayload?.organizationId || ''}
+        promotion={projectQueryData?.executionPromotion || null}
+        canRetry={Boolean(hubCaps.canManageMembers)}
+      />
 
       <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
         {tab === 'overview' ? (

@@ -213,6 +213,7 @@ const LEAD_PERMS = Object.freeze([
 const PO_PERMS = Object.freeze([
   ...VIEW_ONLY,
   'project:roles',
+  'members:manage',
   /** Phase 4 — PO business acceptance đóng dự án (SoD với handover:accept). */
   'project:complete',
   'epic:create',
@@ -560,6 +561,53 @@ function sodLockedPermissionsForRoleKey(roleKey) {
   return locked.filter((p) => baseline.has(p));
 }
 
+/**
+ * Default grants added after a role was first hydrated. Each mark is stamped once on the
+ * stored role so a later revoke in the matrix is not re-granted by the backfill.
+ */
+const DEFAULT_GRANT_BACKFILLS_BY_ROLE_KEY = Object.freeze({
+  product_owner: Object.freeze([
+    Object.freeze({ permission: 'members:manage', mark: 'members:manage@po-v1' }),
+  ]),
+});
+
+function defaultGrantBackfillsForRoleKey(roleKey) {
+  const raw = String(roleKey || '').trim().toLowerCase();
+  const key = resolveCanonicalProjectRoleKey(raw) || raw;
+  return DEFAULT_GRANT_BACKFILLS_BY_ROLE_KEY[key] || [];
+}
+
+/**
+ * Marks for a freshly created role doc: only grants its seed already carries
+ * (empty seed resolves to CODE_DEFAULT, which includes them).
+ */
+function defaultGrantMarksForSeed(roleKey, seededPermissions = []) {
+  const perms = normalizePermissionList(seededPermissions);
+  return defaultGrantBackfillsForRoleKey(roleKey)
+    .filter((g) => perms.length === 0 || perms.includes(g.permission))
+    .map((g) => g.mark);
+}
+
+/**
+ * @param {{ key?: string, permissions?: string[], permissionDefaultGrants?: string[] }} role
+ * @returns {{ addPermissions: string[], addMarks: string[] }}
+ */
+function planDefaultGrantBackfill(role) {
+  const marks = new Set(
+    (Array.isArray(role?.permissionDefaultGrants) ? role.permissionDefaultGrants : []).map(String)
+  );
+  const perms = normalizePermissionList(role?.permissions);
+  const hydrated = perms.length > 0;
+  const addPermissions = [];
+  const addMarks = [];
+  for (const grant of defaultGrantBackfillsForRoleKey(role?.key)) {
+    if (marks.has(grant.mark)) continue;
+    addMarks.push(grant.mark);
+    if (hydrated && !perms.includes(grant.permission)) addPermissions.push(grant.permission);
+  }
+  return { addPermissions, addMarks };
+}
+
 /** PATCH permissions: giữ SoD locked keys của role (không cho revoke). */
 function applySodLockedPermissions(roleKey, permissions = []) {
   const set = new Set(assertKnownPermissionList(permissions));
@@ -589,6 +637,10 @@ module.exports = {
   matrixPermissionsFromRoleKeys,
   sodLockedPermissionsForRoleKey,
   applySodLockedPermissions,
+  DEFAULT_GRANT_BACKFILLS_BY_ROLE_KEY,
+  defaultGrantBackfillsForRoleKey,
+  defaultGrantMarksForSeed,
+  planDefaultGrantBackfill,
   hasPermission,
   permissionsToBoardCapabilities,
   applyInformationLevelToPermissions,

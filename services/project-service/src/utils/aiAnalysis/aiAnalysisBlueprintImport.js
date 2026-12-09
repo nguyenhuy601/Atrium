@@ -230,7 +230,13 @@ function sortBlueprintTasksParentsFirst(tasks = []) {
  */
 function mapBlueprintTasksToImportPlan(
   container,
-  { taskIds = null, applyAssignees = true, frToUcMap = null, useCases = null } = {}
+  {
+    taskIds = null,
+    applyAssignees = true,
+    applySchedule = true,
+    frToUcMap = null,
+    useCases = null,
+  } = {}
 ) {
   const c = ensureAiAnalysisContainer(container);
   let tasks = [...(c.planning?.tasks || [])];
@@ -286,8 +292,8 @@ function mapBlueprintTasksToImportPlan(
       suggestedRoleKey: t.suggestedRoleKey || '',
       effortHours: rolledEffort,
       description: blueprintWorkDescription(t),
-      startDate: dates.startDate,
-      dueDate: dates.dueDate,
+      startDate: applySchedule ? dates.startDate : null,
+      dueDate: applySchedule ? dates.dueDate : null,
       sortOrder: t.sortOrder ?? index,
       assigneeUserId: applyAssignees ? assignByTask.get(String(t.id)) || null : null,
     };

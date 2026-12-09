@@ -41,6 +41,11 @@ const projectRoleSchema = new mongoose.Schema(
       type: [{ type: String, trim: true, maxlength: 64 }],
       default: [],
     },
+    /** Default-grant backfill marks already applied (see DEFAULT_GRANT_BACKFILLS_BY_ROLE_KEY). */
+    permissionDefaultGrants: {
+      type: [{ type: String, trim: true, maxlength: 64 }],
+      default: [],
+    },
     isSystem: {
       type: Boolean,
       default: false,

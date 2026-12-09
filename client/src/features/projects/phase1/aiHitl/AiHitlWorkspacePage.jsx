@@ -50,6 +50,10 @@ import {
 import { mergeCanonicalSearch } from '../../../../utils/canonicalSearchParams';
 import { queryKeys } from '../../../../lib/queryKeys';
 import { mergeLiveExecutionEvents } from './executionEventUi';
+import {
+  readHitlWorkspaceSnapshot,
+  writeHitlWorkspaceSnapshot,
+} from './hitlWorkspaceCache';
 
 const LINKED_PACK_STALE_MS = 30_000;
 
@@ -199,31 +203,42 @@ export default function AiHitlWorkspacePage({ projectId, organizationId, onPromo
 
   const legacyHitlRedirect = legacyHitlTabQueryRedirect(location.pathname, location.search);
 
+  // Path change remounts this page. Reuse the last pack so Monitor ↔ Review
+  // does not fall back to the full-page loader (URL often omits packId).
+  const restoredWorkspace = readHitlWorkspaceSnapshot(projectId, organizationId);
+  const restoredPackId = packIdFromQuery || restoredWorkspace?.packId || '';
+
   const [tab, setTab] = useState(() => tabFromPath);
   const [busy, setBusy] = useState(false);
   const [gateActionLabel, setGateActionLabel] = useState('');
   /** Phase-2 confirm dialog is z-[10050]; overlay must paint above it while import runs. */
   const [gateOverlayCoversDialog, setGateOverlayCoversDialog] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [packId, setPackId] = useState(packIdFromQuery);
-  const [pack, setPack] = useState(null);
-  const [liveRun, setLiveRun] = useState(null);
+  const [loading, setLoading] = useState(() => !restoredWorkspace?.pack);
+  const [packId, setPackId] = useState(restoredPackId);
+  const [pack, setPack] = useState(() => restoredWorkspace?.pack || null);
+  const [liveRun, setLiveRun] = useState(() => restoredWorkspace?.liveRun || null);
   /** 'what' | 'how' — hide stale Monitor results until poll shows a real new run.
    * Restored from sessionStorage so navigate review→monitor remount cannot drop the overlay. */
   const [awaitingFreshRun, setAwaitingFreshRun] = useState(() =>
     readStoredAwaitingFreshRun(packIdFromQuery)
   );
   const awaitingFreshRunRef = useRef(readStoredAwaitingFreshRun(packIdFromQuery));
-  const packRef = useRef(null);
-  const liveRunRef = useRef(null);
+  const packRef = useRef(restoredWorkspace?.pack || null);
+  const liveRunRef = useRef(restoredWorkspace?.liveRun || null);
   /** Keep packId out of refresh deps — setPackId must not re-trigger the load effect. */
-  const packIdRef = useRef(packIdFromQuery);
+  const packIdRef = useRef(restoredPackId);
+  const seenProjectIdRef = useRef(projectId);
   const [errorMsg, setErrorMsg] = useState('');
   const [autoStarting, setAutoStarting] = useState(false);
-  const [gate1Decisions, setGate1Decisions] = useState({});
-  const [gate2Decisions, setGate2Decisions] = useState({});
-  const gate1SeededVersionRef = useRef(null);
-  const gate2SeededVersionRef = useRef(null);
+  const [gate1Decisions, setGate1Decisions] = useState(
+    () => restoredWorkspace?.gate1Decisions || {}
+  );
+  const [gate2Decisions, setGate2Decisions] = useState(
+    () => restoredWorkspace?.gate2Decisions || {}
+  );
+  const gate1SeededVersionRef = useRef(restoredWorkspace?.gate1SeedKey ?? null);
+  const gate2SeededVersionRef = useRef(restoredWorkspace?.gate2SeedKey ?? null);
+  const decisionsPackIdRef = useRef(restoredPackId);
   const autoStartRef = useRef(false);
   const startedWhatKeyRef = useRef('');
 
@@ -255,10 +270,26 @@ export default function AiHitlWorkspacePage({ projectId, organizationId, onPromo
   const hasPlanningTechReviewer = Boolean(projectCaps.hasPlanningTechReviewer);
 
   // Sync URL / project identity into ref+state without putting packId in refresh deps.
+  // An empty packId query must not wipe the id restored after a tab remount —
+  // canonical URLs omit packId when the project has a single linked pack.
   useEffect(() => {
-    packIdRef.current = packIdFromQuery;
-    setPackId(packIdFromQuery);
-    const stored = readStoredAwaitingFreshRun(packIdFromQuery);
+    const projectChanged = seenProjectIdRef.current !== projectId;
+    seenProjectIdRef.current = projectId;
+    const snap = readHitlWorkspaceSnapshot(projectId, organizationId);
+    let nextId = packIdFromQuery;
+    if (!nextId && !projectChanged && packIdRef.current) nextId = packIdRef.current;
+    if (!nextId && snap?.packId) nextId = snap.packId;
+    packIdRef.current = nextId || '';
+    setPackId(packIdRef.current);
+    if (projectChanged) {
+      const nextPack = snap?.pack || null;
+      packRef.current = nextPack;
+      liveRunRef.current = snap?.liveRun || null;
+      setPack(nextPack);
+      setLiveRun(snap?.liveRun || null);
+      setLoading(!nextPack);
+    }
+    const stored = readStoredAwaitingFreshRun(packIdRef.current);
     if (stored && awaitingFreshRunRef.current !== stored) {
       awaitingFreshRunRef.current = stored;
       setAwaitingFreshRun(stored);
@@ -920,11 +951,16 @@ export default function AiHitlWorkspacePage({ projectId, organizationId, onPromo
 
   const gate1Summary = useMemo(() => (pack ? buildGate1Summary(pack) : null), [pack]);
 
-  // Persist Gate1 row decisions at page level — survive tab switch / reviewMode flicker / remount.
+  // Persist Gate1/Gate2 row decisions at page level — survive tab switch / remount.
   // Reseed when BA submits (reviewVersion / submission / lane changes) so PO sees BA decisions.
+  // Skip the initial packId (including a restored one) so a tab remount does not blank rows.
   useEffect(() => {
+    if (decisionsPackIdRef.current === packId) return;
+    decisionsPackIdRef.current = packId;
     setGate1Decisions({});
+    setGate2Decisions({});
     gate1SeededVersionRef.current = null;
+    gate2SeededVersionRef.current = null;
   }, [packId]);
 
   useEffect(() => {
@@ -964,11 +1000,6 @@ export default function AiHitlWorkspacePage({ projectId, organizationId, onPromo
   }, []);
 
   useEffect(() => {
-    setGate2Decisions({});
-    gate2SeededVersionRef.current = null;
-  }, [packId]);
-
-  useEffect(() => {
     const g2 = pack?.aiAnalysis?.gate2;
     if (!g2) return;
     const seedKey = [
@@ -982,6 +1013,20 @@ export default function AiHitlWorkspacePage({ projectId, organizationId, onPromo
       g2.reviewDecisions && typeof g2.reviewDecisions === 'object' ? g2.reviewDecisions : {};
     setGate2Decisions({ ...fromServer });
   }, [pack?.aiAnalysis?.gate2, gate2ReviewLane]);
+
+  useEffect(() => {
+    writeHitlWorkspaceSnapshot({
+      projectId,
+      organizationId,
+      packId,
+      pack,
+      liveRun,
+      gate1Decisions,
+      gate2Decisions,
+      gate1SeedKey: gate1SeededVersionRef.current,
+      gate2SeedKey: gate2SeededVersionRef.current,
+    });
+  }, [projectId, organizationId, packId, pack, liveRun, gate1Decisions, gate2Decisions]);
 
   const setGate2Decision = useCallback((logicalId, patch) => {
     const id = String(logicalId || '').trim();
@@ -1720,7 +1765,7 @@ export default function AiHitlWorkspacePage({ projectId, organizationId, onPromo
     return <Navigate to={legacyHitlRedirect} replace />;
   }
 
-  if (loading) {
+  if (loading && !pack) {
     return (
       <div className="flex min-h-[12rem] items-center justify-center gap-2 p-6 text-sm text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin" aria-hidden />

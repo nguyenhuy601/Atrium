@@ -2,8 +2,15 @@
  * Import RequirementPack FR tree → PlanningItems + board Tasks on create-from-pack.
  */
 
+const mongoose = require('../db');
 const { logger } = require('@enterprise/shared');
+const { isMasterDataV1Enabled } = require('@enterprise/shared/config/masterData');
 const { setUserProjectRoles } = require('./projectTeam.service');
+const { fetchEnabledProjectRoleKeys } = require('../clients/orgMasterData.client');
+const {
+  resolveAssigneeProjectRoleKeys,
+  suggestedRolesByAssignee,
+} = require('../utils/promotion/assigneeRoleKeys');
 const { isFrExecutionLeaf } = require('../utils/requirement/requirementFrLevel');
 const { buildLeafAssigneeMap } = require('../utils/requirement/requirementPackWorkImport.utils');
 const { importRequirementPackWorkItemsFast, importBlueprintWorkItemsFast } = require('../utils/requirement/requirementPackWorkImport.fast');
@@ -34,6 +41,7 @@ async function importRequirementPackWorkItems(input) {
   if (isPhaseHowConfirmed(container) && (container.planning?.tasks || []).length) {
     const blueprintPlan = mapBlueprintTasksToImportPlan(container, {
       applyAssignees: input.applyAssignees !== false,
+      applySchedule: input.applySchedule !== false,
       taskIds: input.taskIds || null,
       useCases: pack?.useCases || [],
     });
@@ -92,24 +100,10 @@ async function seedProjectMembersFromAssignees({
   skipForecast = false,
 }) {
   const container = ensureAiAnalysisContainer(pack?.aiAnalysis);
-  const roleByUser = new Map();
+  let roleByUser = new Map();
 
   if (isPhaseHowConfirmed(container) && (container.resource?.assignments || []).length) {
-    const roleByTask = new Map(
-      (container.planning?.tasks || []).map((t) => [
-        String(t.id),
-        String(t.suggestedRoleKey || '')
-          .trim()
-          .toLowerCase() || 'developer',
-      ])
-    );
-    for (const a of container.resource.assignments) {
-      const uid = String(a?.userId || '').trim();
-      if (!uid) continue;
-      const roleKey = roleByTask.get(String(a.taskId)) || 'developer';
-      if (!roleByUser.has(uid)) roleByUser.set(uid, new Set());
-      roleByUser.get(uid).add(roleKey);
-    }
+    roleByUser = suggestedRolesByAssignee(container);
   } else if (Array.isArray(leafAssignments) && leafAssignments.length) {
     // Request-body leaf overrides only — no legacy aiPlanning.overlay
     const assigneeMap = buildLeafAssigneeMap(leafAssignments, []);
@@ -129,7 +123,20 @@ async function seedProjectMembersFromAssignees({
     }
   }
 
-  if (!roleByUser.size) return { membersSeeded: 0 };
+  for (const uid of [...roleByUser.keys()]) {
+    if (!mongoose.isValidObjectId(uid)) roleByUser.delete(uid);
+  }
+  // setUserProjectRoles replaces a member's roles — never touch people already on the project
+  // (e.g. the promoting PO or a BA who also holds tasks would lose their role).
+  const ProjectMembership = require('../models/ProjectMembership');
+  const existingMemberIds = roleByUser.size
+    ? await ProjectMembership.distinct('userId', { projectId, userId: { $in: [...roleByUser.keys()] } })
+    : [];
+  for (const uid of existingMemberIds) roleByUser.delete(String(uid));
+  const alreadyMembers = existingMemberIds.length;
+  if (!roleByUser.size) {
+    return { membersSeeded: 0, alreadyMembers, failed: [], skippedReason: null };
+  }
 
   const Project = require('../models/Project');
   const project = await Project.findById(projectId).select('organizationId title').lean();
@@ -147,29 +154,46 @@ async function seedProjectMembersFromAssignees({
       String(userId),
       roleByUser.size
     );
+    return { membersSeeded: 0, alreadyMembers, failed: [], skippedReason: 'ACTOR_LACKS_MEMBERS_MANAGE' };
+  }
+
+  let enabledKeys = null;
+  if (isMasterDataV1Enabled() && orgId) {
+    try {
+      const keys = await fetchEnabledProjectRoleKeys(String(orgId));
+      if (Array.isArray(keys) && keys.length) enabledKeys = new Set(keys);
+    } catch (err) {
+      logger.warn('[requirement] seed members enabled roles lookup failed: %s', err.message);
+    }
   }
 
   let added = 0;
-  if (mayManage) {
-    const knownContext =
-      boardId && orgId ? { projectId: String(projectId), organizationId: orgId, boardId } : null;
-    for (const [uid, roles] of roleByUser.entries()) {
-      try {
-        await setUserProjectRoles({
-          projectId,
-          boardId,
-          userId: uid,
-          projectRoleKeys: [...roles],
-          addedBy: userId,
-          boardRole: 'editor',
-          skipActorPermissionCheck: true,
-          knownContext,
-          knownProjectTitle: project?.title || null,
-        });
-        added += 1;
-      } catch (err) {
-        logger.warn('[requirement] seed member user=%s failed: %s', uid, err.message);
-      }
+  const failed = [];
+  const knownContext =
+    boardId && orgId ? { projectId: String(projectId), organizationId: orgId, boardId } : null;
+  for (const [uid, suggested] of roleByUser.entries()) {
+    const { roleKeys, fallback } = resolveAssigneeProjectRoleKeys(suggested, enabledKeys);
+    if (fallback) {
+      logger.info('[requirement] seed member user=%s role fallback=%s', uid, fallback);
+    }
+    try {
+      await setUserProjectRoles({
+        projectId,
+        boardId,
+        userId: uid,
+        projectRoleKeys: roleKeys,
+        addedBy: userId,
+        boardRole: 'editor',
+        skipActorPermissionCheck: true,
+        skipMasterDataCheck: fallback === 'observer',
+        skipPlanBaselineGate: true,
+        knownContext,
+        knownProjectTitle: project?.title || null,
+      });
+      added += 1;
+    } catch (err) {
+      failed.push({ userId: uid, message: String(err?.message || err).slice(0, 200) });
+      logger.warn('[requirement] seed member user=%s failed: %s', uid, err.message);
     }
   }
 
@@ -184,7 +208,7 @@ async function seedProjectMembersFromAssignees({
       /* best-effort */
     }
   }
-  return { membersSeeded: added };
+  return { membersSeeded: added, alreadyMembers, failed, skippedReason: null };
 }
 
 module.exports = {
