@@ -8,6 +8,7 @@ const Channel = require('../models/Channel');
 const ChannelAccess = require('../models/ChannelAccess');
 const ChannelRoleAccess = require('../models/ChannelRoleAccess');
 const ScopeRoleAccess = require('../models/ScopeRoleAccess');
+const OrgRolePermission = require('../models/OrgRolePermission');
 const Membership = require('../models/Membership');
 const { syncHierarchyRoles } = require('./hierarchyRoleSync');
 const { fetchUserRolesInOrg } = require('../utils/orgRoles');
@@ -20,6 +21,12 @@ const {
   isDeptOnlyChannel,
 } = require('../utils/memberPlacementScope');
 const { shouldGrantDefaultMemberOrgChannelAccess } = require('../utils/defaultMemberOrgChannelAccess');
+const {
+  DEPT_CHAT_VIEW_CODE,
+  DEPT_CHAT_SEND_CODE,
+  readDeptChatGrantFlags,
+  applyDeptChatMasterGrants,
+} = require('../utils/deptChatMasterGrant');
 const {
   isMultiPlacementReadEnabled,
   resolveEffectiveScopesFromAssignments,
@@ -311,6 +318,35 @@ async function buildOrganizationStructureData(orgId, { includeInactive = false }
   };
 }
 
+async function loadDeptChatPermissionConfig(orgId) {
+  const rows = await OrgRolePermission.find({
+    organizationId: orgId,
+    permissionCode: { $in: [DEPT_CHAT_VIEW_CODE, DEPT_CHAT_SEND_CODE] },
+  })
+    .select('permissionCode')
+    .lean();
+  const codes = new Set(rows.map((row) => String(row.permissionCode || '').trim().toLowerCase()));
+  return {
+    viewConfigured: codes.has(DEPT_CHAT_VIEW_CODE),
+    sendConfigured: codes.has(DEPT_CHAT_SEND_CODE),
+  };
+}
+
+async function resolveDeptChatGrantContext(orgId, userId) {
+  const config = await loadDeptChatPermissionConfig(orgId);
+  if (!config.viewConfigured && !config.sendConfigured) {
+    return { ...config, hasView: false, hasSend: false };
+  }
+  try {
+    const { resolveEffectiveGrants } = require('./orgRbacMatrix.service');
+    const grants = await resolveEffectiveGrants(orgId, userId);
+    return { ...config, ...readDeptChatGrantFlags(grants?.grantScopes) };
+  } catch (error) {
+    console.warn('[orgShellData] dept chat grants fallback to membership:', error.message);
+    return { viewConfigured: false, sendConfigured: false, hasView: false, hasSend: false };
+  }
+}
+
 async function buildAccessibleChannelData(userId, orgId, access) {
   const membership =
     access.membership ||
@@ -436,6 +472,7 @@ async function buildAccessibleChannelData(userId, orgId, access) {
     }
   }
 
+  const deptChatGrants = await resolveDeptChatGrantContext(orgId, userId);
   const teamDepartmentByTeamId = buildTeamDepartmentMap(teams);
   const departmentHeadById = new Map(
     (departments || []).map((d) => [String(d._id), String(d.head?._id || d.head || '').trim()])
@@ -553,6 +590,24 @@ async function buildAccessibleChannelData(userId, orgId, access) {
       canWrite = isAnnouncementChannel ? false : true;
       canVoice = isAnnouncementChannel ? false : true;
     }
+
+    const deptChatApplied = applyDeptChatMasterGrants(
+      { canSee, canRead, canWrite, canDelete, canVoice },
+      {
+        isDeptChatChannel: isDeptOnlyChannel(ch) && !isAnnouncementChannel && channelType === 'chat',
+        isStructureAdmin,
+        inStructure,
+        viewConfigured: deptChatGrants.viewConfigured,
+        sendConfigured: deptChatGrants.sendConfigured,
+        hasView: deptChatGrants.hasView,
+        hasSend: deptChatGrants.hasSend,
+      }
+    );
+    canSee = deptChatApplied.canSee;
+    canRead = deptChatApplied.canRead;
+    canWrite = deptChatApplied.canWrite;
+    canDelete = deptChatApplied.canDelete;
+    canVoice = deptChatApplied.canVoice;
 
     // Trưởng phòng được đăng announcement phòng mình
     if (isAnnouncementChannel && !isStructureAdmin) {

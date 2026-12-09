@@ -7,6 +7,22 @@ const PositionRoleBinding = require('../models/PositionRoleBinding');
 const EmployeePositionAssignment = require('../models/EmployeePositionAssignment');
 const UserOrgRoleGrant = require('../models/UserOrgRoleGrant');
 const { invalidatePermissionCacheForUsers } = require('./grantPermissionCache');
+
+function invalidateOrgChannelAcl(organizationId, userId = null) {
+  try {
+    const { invalidateOrgReadCache } = require('./orgReadCache.service');
+    return invalidateOrgReadCache(organizationId, {
+      userId,
+      structure: false,
+      acl: true,
+      pushShell: true,
+    });
+  } catch (error) {
+    const { logger } = require('@enterprise/shared');
+    logger.warn('[orgRbacMatrix] invalidate org channel acl failed:', error.message);
+    return null;
+  }
+}
 const { matchActivePosition } = require('../utils/positionAssignMatch');
 const {
   roleIsOnAllowlist,
@@ -289,6 +305,7 @@ async function replaceRolePermissionMatrix(organizationId, roleId, entries = [])
   await OrgRolePermission.deleteMany({ organizationId: oid, roleId: rid });
   if (normalized.length) await OrgRolePermission.insertMany(normalized);
   await invalidateUsersHoldingRoles(oid, [rid]);
+  await invalidateOrgChannelAcl(organizationId, null);
   return getRolePermissionMatrix(organizationId, roleId);
 }
 
@@ -432,6 +449,7 @@ async function replacePositionRoleBindings(organizationId, positionId, roleIds =
     );
   }
   await invalidateUsersOnPositions(oid, [pid]);
+  await invalidateOrgChannelAcl(organizationId, null);
   return getPositionRoleBindings(organizationId, positionId);
 }
 
@@ -559,6 +577,7 @@ async function assignPositionToUser(organizationId, { userId, positionId, depart
     startAt: new Date(),
   });
   await invalidatePermissionCacheForUsers(organizationId, [userId]);
+  await invalidateOrgChannelAcl(organizationId, userId);
   return row.toObject();
 }
 
@@ -572,6 +591,7 @@ async function endAssignment(organizationId, assignmentId) {
   ).lean();
   if (!row) throw serviceError('Không tìm thấy assignment active', 404, 'ASSIGNMENT_NOT_FOUND');
   await invalidatePermissionCacheForUsers(organizationId, [row.userId]);
+  await invalidateOrgChannelAcl(organizationId, row.userId);
   return row;
 }
 
@@ -725,6 +745,7 @@ async function replaceUserOrgRoleGrants(organizationId, userId, roleIds = []) {
     );
   }
   await invalidatePermissionCacheForUsers(organizationId, [userId]);
+  await invalidateOrgChannelAcl(organizationId, userId);
   const rows = await UserOrgRoleGrant.find({ organizationId: oid, userId: uid }).select('roleId').lean();
   return { userId: String(uid), roleIds: rows.map((row) => String(row.roleId)) };
 }
