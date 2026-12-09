@@ -4,7 +4,7 @@
  * FR / runFrUnderstanding removed.
  */
 
-const { TASK_POLICIES } = require('./semanticTaskRegistry');
+const { TASK_POLICIES } = require('../../shared/registry/semanticTaskRegistry');
 
 /**
  * @param {{
@@ -56,12 +56,12 @@ function failClosedProposedFr(reason, meta = null) {
 async function prepareFrSnapshotForPipeline(opts = {}) {
   const env = opts.env || process.env;
   const packIn = opts.pack || {};
-  const { isWhatFrFromCrFlagOn } = require('../contracts/frFromCrContract');
+  const { isWhatFrFromCrFlagOn } = require('../propose/frFromCrContract');
   const {
     listCustomerRawIntake,
     proposeFrFromCrWithLlm,
     overlayAnalyzedFr,
-  } = require('../engines/frProposeFromCrLlm');
+  } = require('../propose/frProposeFromCrLlm');
 
   const crIntake = listCustomerRawIntake(packIn, opts.snapshot, env);
 
@@ -109,7 +109,7 @@ async function prepareFrSnapshotForPipeline(opts = {}) {
   // Always CR→FR LLM. Requirement ID comes from the sheet, any format.
     let taskContextPackage = opts.contextPackage || null;
     try {
-      const { assembleTaskContext } = require('../retrieval/preparePhaseRagContext');
+      const { assembleTaskContext } = require('../../../context/assemble/preparePhaseRagContext');
       const crIds = crIntake
         .map((r) => String(r?.externalId || r?.id || r?.sourceId || '').trim())
         .filter(Boolean);
@@ -197,7 +197,7 @@ async function prepareFrSnapshotForPipeline(opts = {}) {
     }
     // Wave 2: post-generate citation check (soft — records status, does not fail-closed yet)
     try {
-      const { postGenerateOutputCheck } = require('../retrieval/postGenerateOutputCheck');
+      const { postGenerateOutputCheck } = require('../../../context/check/postGenerateOutputCheck');
       const allowed = new Set([
         ...crIntake.map((r) => String(r?.externalId || r?.id || '').trim()).filter(Boolean),
         ...((taskContextPackage?.citations || []).map((c) => String(c.sourceId || '').trim())),
@@ -248,8 +248,8 @@ async function prepareFrSnapshotForPipeline(opts = {}) {
  * R2: non-CR missing parentEpicId → assignFrEpicsLlm then build backlog structure.
  */
 async function attachDerivedBacklogStructure(proposalFragment, opts = {}, ctx = {}) {
-  const { frItemsHaveEpicMap } = require('../engines/frEpicCatalog');
-  const { buildBacklogStructureFromFr } = require('../engines/backlogStructure/buildBacklogStructureFromFr');
+  const { frItemsHaveEpicMap } = require('../epics/frEpicCatalog');
+  const { buildBacklogStructureFromFr } = require('../backlog/build/buildBacklogStructureFromFr');
 
   let items = Array.isArray(proposalFragment?.items) ? proposalFragment.items : [];
   let epics = Array.isArray(ctx.frFromCrEpics) ? ctx.frFromCrEpics : [];
@@ -277,7 +277,7 @@ async function attachDerivedBacklogStructure(proposalFragment, opts = {}, ctx = 
   }
 
   if (!frItemsHaveEpicMap(items)) {
-    const { assignFrEpicsWithLlm } = require('../engines/assignFrEpicsLlm');
+    const { assignFrEpicsWithLlm } = require('../epics/assignFrEpicsLlm');
     const assigned = await assignFrEpicsWithLlm({
       proposalItems: items,
       env,
@@ -364,7 +364,7 @@ async function attachDerivedBacklogStructure(proposalFragment, opts = {}, ctx = 
 async function finalizeFrSemanticFromPipeline(g4Out, opts = {}, ctx = {}) {
   const proposedById = ctx.proposedById instanceof Map ? ctx.proposedById : new Map();
   const frFromCrMeta = ctx.frFromCrMeta || null;
-  const { mergeProposedFrRequirements } = require('../engines/frProposeFromCrLlm');
+  const { mergeProposedFrRequirements } = require('../propose/frProposeFromCrLlm');
 
   if ((g4Out?.paused || g4Out?.blocked) && !proposedById.size) {
     return {
@@ -382,13 +382,13 @@ async function finalizeFrSemanticFromPipeline(g4Out, opts = {}, ctx = {}) {
 
   const {
     buildFunctionalRequirementProposal,
-  } = require('../requirementAnalysis/functionalRequirements/buildFunctionalRequirementProposal');
+  } = require('../proposal/buildFunctionalRequirementProposal');
   const {
     validateFunctionalRequirements,
-  } = require('../requirementAnalysis/functionalRequirements/validateFunctionalRequirements');
+  } = require('../proposal/validateFunctionalRequirements');
   const {
     evaluateRequirementIntegrityGate,
-  } = require('../validation/requirementIntegrityGate');
+  } = require('../../../judgment/integrity/requirementIntegrityGate');
 
   const g4Body =
     g4Out?.frUnderstanding && typeof g4Out.frUnderstanding === 'object'

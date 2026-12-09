@@ -3,7 +3,7 @@
  * Private keys stay on subgraph Annotation only (RULE-SG-03).
  */
 
-const { deepMergePlanningContainers } = require('../tools/mergePlanningContainers');
+const { deepMergePlanningContainers } = require('../../../plan/shared/mergePlanningContainers');
 
 /** @type {readonly string[]} */
 const SHARED_PHASE_KEYS = Object.freeze([

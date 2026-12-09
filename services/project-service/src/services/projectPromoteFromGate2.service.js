@@ -259,6 +259,7 @@ async function promoteProjectFromGate2({
       boardId: resolvedBoardId,
       pack: pack.toObject(),
       leafAssignments: normalizedLeafAssignments,
+      skipForecast: true,
     });
     try {
       const { recomputeForecastForUsers } = require('./forecastCapacity.service');

@@ -1,7 +1,7 @@
 /**
  * Ported from project-service matching — Fit → Feasible → featureOwner (HARD-02 one path).
  */
-const { canonicalizeProjectRoleKey, normalizeRoleKey } = require('./roleKey');
+const { canonicalizeProjectRoleKey, normalizeRoleKey } = require('../../shared/roleKey');
 const { computeFitScore, computePolicyRankScore } = require('./matchingFit');
 const {
   simulateTaskCapacity,

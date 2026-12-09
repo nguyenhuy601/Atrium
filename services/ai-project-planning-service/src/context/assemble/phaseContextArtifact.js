@@ -4,7 +4,7 @@
  */
 
 const crypto = require('crypto');
-const { runOnArtifactRedis } = require('../artifacts/artifactRedis');
+const { runOnArtifactRedis } = require('../../llm/cache/artifactRedis');
 
 const TTL_SEC = 60 * 60; // 1h
 

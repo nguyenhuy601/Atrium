@@ -4,7 +4,7 @@
  * Ambiguous → NEEDS_REVIEW (no keep/mint publish for that entity).
  */
 
-const { RECONCILE_DECISIONS } = require('./constants');
+const { RECONCILE_DECISIONS } = require('../build/constants');
 
 function normText(raw) {
   return String(raw || '')

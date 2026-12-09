@@ -2,9 +2,9 @@
  * Deterministic actors + scope fill from Customer Raw pack (no LLM).
  */
 
-const { stampDerived } = require('../../semantic/stampProvenance');
-const { buildRawDeriveInput } = require('../../semantic/buildRawDeriveInput');
-const { shouldRawDeriveSection } = require('../../semantic/rawSectionDerivePolicy');
+const { stampDerived } = require('../../shared/accept/stampProvenance');
+const { buildRawDeriveInput } = require('../../shared/input/buildRawDeriveInput');
+const { shouldRawDeriveSection } = require('../../shared/registry/rawSectionDerivePolicy');
 
 function splitUsers(text) {
   return String(text || '')
@@ -85,7 +85,7 @@ function buildScopeFromRaw(pack, env = process.env, opts = {}) {
     || null;
   if (canonicalRaw) {
     try {
-      const { buildSectionInput } = require('../../semantic/sectionInputContract');
+      const { buildSectionInput } = require('../../shared/input/sectionInputContract');
       const section = buildSectionInput('scope', canonicalRaw);
       if (section.ok && section.items.length) {
         const items = section.items.map((row, i) => {

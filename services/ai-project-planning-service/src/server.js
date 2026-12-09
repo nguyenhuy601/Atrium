@@ -8,8 +8,8 @@ const {
   connectRedis,
   disconnectRedis,
 } = require('@enterprise/shared');
-const { recoverRunsOnStartup, failInterruptedRuns } = require('./controllers/internalPlanning.controller');
-const { isTransientSocketError } = require('./orchestration/transientSocketError');
+const { recoverRunsOnStartup, failInterruptedRuns } = require('./http/controllers/internalPlanning.controller');
+const { isTransientSocketError } = require('./run/errors/transientSocketError');
 
 const PORT = process.env.PORT || 3025;
 const mongoUri =

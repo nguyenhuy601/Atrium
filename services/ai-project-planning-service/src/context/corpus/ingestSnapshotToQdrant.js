@@ -13,13 +13,13 @@ const {
   computeIndexCorpusHash,
   CHUNKING_VERSION,
 } = require('./corpusContentHash');
-const { validateVectorDocument } = require('../knowledge/catalogSchemas');
-const { embedTexts, embedVersion } = require('../runtime/ollamaEmbed');
+const { validateVectorDocument } = require('../../intake/catalogs/catalogSchemas');
+const { embedTexts, embedVersion } = require('../../llm/runtime/ollamaEmbed');
 const {
   EMBED_BATCH_LIMIT,
   isOpenAiCompatibleProvider,
 } = require('@enterprise/shared/llm/openaiCompatibleClient');
-const { createQdrantClient } = require('./qdrantClient');
+const { createQdrantClient } = require('../retrieve/qdrantClient');
 const { resolveG7IndexStore } = require('./ragIndexManifest');
 
 const LOCK_TTL_MS = 180_000;

@@ -3,12 +3,12 @@
  */
 
 module.exports = {
-  ...require('./revisionIds'),
-  ...require('./artifactRevision'),
-  ...require('./changeEvent'),
-  ...require('./impactAssessment'),
-  ...require('./planManifest'),
-  ...require('./wbsCheckpoint'),
-  ...require('./frCheckpoint'),
-  ...require('./humanEditPipeline'),
+  ...require('./artifact/revisionIds'),
+  ...require('./artifact/artifactRevision'),
+  ...require('./human-edit/changeEvent'),
+  ...require('./impact/impactAssessment'),
+  ...require('./manifest/planManifest'),
+  ...require('./wbs-pin/wbsCheckpoint'),
+  ...require('./fr-pin/frCheckpoint'),
+  ...require('./human-edit/humanEditPipeline'),
 };

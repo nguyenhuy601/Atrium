@@ -2,7 +2,7 @@
  * Durable LlmJob row. Workflow checkpoint stays in LangGraph.
  */
 
-const mongoose = require('../db');
+const mongoose = require('../../db');
 const { LLM_JOB_STATUSES, LLM_JOB_SCHEMA_VERSION } = require('./llmJobContract');
 
 const llmJobSchema = new mongoose.Schema(

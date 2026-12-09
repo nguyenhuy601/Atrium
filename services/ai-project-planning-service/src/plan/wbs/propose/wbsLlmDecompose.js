@@ -3,8 +3,8 @@
  * Product path: `proposeWbsTasksWithLlm` / `runWbsEngineAsync` (Gate1 Story SoT).
  */
 
-const { isHowWbsLlmFlagOn } = require('../contracts/howWbsLlmContract');
-const { isLlmEnabled } = require('../runtime/ollamaGenerate');
+const { isHowWbsLlmFlagOn } = require('../contract/howWbsLlmContract');
+const { isLlmEnabled } = require('../../../llm/runtime/ollamaGenerate');
 
 const REMOVED_META = Object.freeze({
   source: 'llm_failed',

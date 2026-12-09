@@ -3,7 +3,7 @@
  * Legacy FR→hierarchy heuristic removed; jobs fail-closed unless migrated to Story SoT.
  */
 
-const { decomposeWbsWithLlm } = require('../engines/wbsLlmDecompose');
+const { decomposeWbsWithLlm } = require('../../plan/wbs/propose/wbsLlmDecompose');
 const { claimJob, completeJob, failJob, getJob } = require('./wbsLlmJobService');
 
 /**

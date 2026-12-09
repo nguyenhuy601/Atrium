@@ -293,7 +293,7 @@ function listRequirementIdsFromState(state, max = 24) {
   if (!snapshot || typeof snapshot !== 'object') return [];
   let rows = [];
   try {
-    const { listFrs } = require('../tools/requirementAnalysis');
+    const { listFrs } = require('../../requirements/analysis/requirementAnalysisTool');
     rows = listFrs(snapshot);
   } catch {
     rows = Array.isArray(snapshot.functionalRequirements)

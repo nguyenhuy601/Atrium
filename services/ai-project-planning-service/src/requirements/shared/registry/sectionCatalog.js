@@ -4,7 +4,7 @@
  * WhatFrTool uses src/semantic/frSectionHooks (not FR / runFrUnderstanding).
  */
 
-const { LLM_DERIVE_ORDER, SECTION_BY_ENGINE, SECTION_LABEL } = require('../semantic/sectionDeriveRegistry');
+const { LLM_DERIVE_ORDER, SECTION_BY_ENGINE, SECTION_LABEL } = require('./sectionDeriveRegistry');
 
 const WHAT_SECTION_TOOLS = Object.freeze(
   LLM_DERIVE_ORDER.map((engineId) => ({

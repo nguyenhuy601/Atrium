@@ -52,7 +52,7 @@ function compiledFrRows(compiled) {
  */
 function takeFrFull(pack, opts = {}) {
   if (opts.compiledContext) return compiledFrRows(opts.compiledContext);
-  const { compileContext } = require('../dataPlane/compileContext');
+  const { compileContext } = require('../../../context/compile/compileContext');
   return compiledFrRows(
     compileContext({
       phase: 'WHAT',
@@ -231,8 +231,8 @@ function toDerivePromptPayload(input) {
 function buildSemanticDeriveContext(pack, opts = {}) {
   const understanding = opts.frUnderstanding || opts.understanding || null;
   const locale = normalizeDeriveLocale(opts.locale || pack?.aiAnalysis?.deriveLocale || 'vi');
-  const { formatRetrievedContext } = require('../retrieval/formatRetrievedContext');
-  const { compileContext } = require('../dataPlane/compileContext');
+  const { formatRetrievedContext } = require('../../../context/assemble/formatRetrievedContext');
+  const { compileContext } = require('../../../context/compile/compileContext');
   const retrieved = formatRetrievedContext(opts.contextPackage);
   const compiled = compileContext({
     phase: 'WHAT',

@@ -2,7 +2,7 @@
  * Durable WBS chunk work unit. Not the workflow checkpoint and not the WBS tree.
  */
 
-const mongoose = require('../db');
+const mongoose = require('../../../db');
 const { WBS_WORK_UNIT_STATUSES } = require('./wbsChunkContract');
 
 const wbsWorkUnitSchema = new mongoose.Schema(

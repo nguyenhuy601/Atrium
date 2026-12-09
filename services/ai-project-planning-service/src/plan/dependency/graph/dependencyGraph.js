@@ -5,15 +5,15 @@
 
 const crypto = require('crypto');
 const { Annotation, StateGraph, START, END } = require('@langchain/langgraph');
-const { buildDependencySemantic } = require('./dependencySemantic');
-const { buildDependencyFacts } = require('./dependencyFacts');
-const { proposeDependencyWithLlm } = require('./dependencyPropose');
+const { buildDependencySemantic } = require('../propose/dependencySemantic');
+const { buildDependencyFacts } = require('../prepare/dependencyFacts');
+const { proposeDependencyWithLlm } = require('../propose/dependencyPropose');
 const {
   acceptDependencyProposal,
   toDependencyEngineResult,
   applyDependencyToContainer,
-} = require('./dependencyAccept');
-const { PROMPT_VERSION } = require('./dependencyAnalysisStatus');
+} = require('../accept/dependencyAccept');
+const { PROMPT_VERSION } = require('../schema/dependencyAnalysisStatus');
 
 function field() {
   return Annotation();

@@ -25,7 +25,7 @@ const {
   resolveWbsChunkWaitMs,
   resolveWbsChunkMaxAttempts,
 } = require('./wbsChunkContract');
-const { runScaledPool } = require('../runtime/workerScale');
+const { runScaledPool } = require('../../../run/workers/workerScale');
 const { listWorkUnitsByRun, markAttemptFailed } = require('./wbsWorkUnitStore');
 const { processWbsChunk } = require('./processWbsChunk');
 
@@ -172,7 +172,7 @@ async function runWbsChunkOrchestrator(opts = {}) {
   const {
     getLangGraphCheckpointer,
     unwrapCheckpointer,
-  } = require('../orchestration/langGraphCheckpointer');
+  } = require('../../../control/parent/checkpointer/langGraphCheckpointer');
   let checkpointer = unwrapCheckpointer(opts.checkpointer);
   if (!checkpointer && resolveWbsChunkTransport(env) === 'rabbit') {
     try {

@@ -4,7 +4,7 @@
  * assignments are stripped before LLM propose so allocation is LLM-only.
  */
 
-const { EXECUTION_STATUS } = require('../howSecs/sprint/sprintSchema');
+const { EXECUTION_STATUS } = require('../schema/sprintSchema');
 
 function createInputHash(container = {}) {
   const plan = container?.planning?.schedulePlan || {};
@@ -114,7 +114,7 @@ async function enrichScheduleWithSprintPlanning({
   let sprintErrors = [];
 
   try {
-    const { runSprintSecGraph } = require('../howSecs/sprint/sprintGraph');
+    const { runSprintSecGraph } = require('../graph/sprintGraph');
     const invokeOpts = {
       pack,
       container: next,
@@ -196,7 +196,7 @@ async function enrichScheduleWithSprintPlanning({
 
   if (allowRelease) {
     try {
-      const { runReleasesSecGraph } = require('../howSecs/releases/releasesGraph');
+      const { runReleasesSecGraph } = require('../../../release/graph/releasesGraph');
       const relOut = await runReleasesSecGraph({
         pack,
         container: next,

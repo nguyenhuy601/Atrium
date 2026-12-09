@@ -6,7 +6,7 @@
  * Glossary / Assumption / Traceability / Interface: not in active registry — omitted.
  */
 
-const { WHAT_FR_TOOL, WHAT_SECTION_TOOLS } = require('../whatSecs/sectionCatalog');
+const { WHAT_FR_TOOL, WHAT_SECTION_TOOLS } = require('../../../requirements/shared/registry/sectionCatalog');
 
 /** Canonical peer order — toolNames match sectionCatalog / planningToolCatalog. */
 const WHAT_PHASE_TOOL_STEPS = Object.freeze([

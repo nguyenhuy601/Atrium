@@ -105,7 +105,7 @@ function collectUnassigned(resource = {}, matching = null) {
  * }}
  */
 function deriveFeasibilityFlags(input = {}) {
-  const { isQualityPlanStructurallyOk } = require('../engines/qualityPlan');
+  const { isQualityPlanStructurallyOk } = require('../../plan/quality/build/qualityPlan');
   const toolResults = Array.isArray(input.toolResults) ? input.toolResults : [];
   const container =
     input.container && typeof input.container === 'object' ? input.container : {};
@@ -131,7 +131,7 @@ function deriveFeasibilityFlags(input = {}) {
     Number(analyses.risk?.summary?.highCount || analyses.risk?.highCount || 0) > 0 ||
     String(analyses.risk?.overallLevel || '').toLowerCase() === 'high';
 
-  const { evaluateWbsCoverageFromContainer } = require('./wbsCoverageGate');
+  const { evaluateWbsCoverageFromContainer } = require('../coverage/wbsCoverageGate');
   const wbsCoverage = evaluateWbsCoverageFromContainer(container);
   // generationSucceeded (leaves/tools) ≠ coverageComplete — fail when AC gap stamped.
   const generationOk =

@@ -4,7 +4,7 @@
  * A required record is kept whole or the package is needs_split / insufficient_context.
  */
 
-const { sha256 } = require('../semanticLayer/hash');
+const { sha256 } = require('./hash');
 const { buildCanonicalStore } = require('./canonicalStore');
 const { resolveProfile } = require('./profiles');
 

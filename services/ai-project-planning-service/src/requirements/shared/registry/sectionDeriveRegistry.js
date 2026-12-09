@@ -6,7 +6,7 @@
  */
 
 const { QWEN_PLUS_MAX_OUTPUT_TOKENS } = require('@enterprise/shared/llm/openaiCompatibleClient');
-const { modelOutputCeiling } = require('../runtime/modelOutputBudget');
+const { modelOutputCeiling } = require('../../../llm/runtime/modelOutputBudget');
 
 const LLM_DERIVE_ORDER = Object.freeze([
   'bg',

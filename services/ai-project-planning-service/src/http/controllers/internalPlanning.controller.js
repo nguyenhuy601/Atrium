@@ -6,43 +6,43 @@ const {
   resumeRun: resumeRunStore,
   toPublicRun,
   publicRunForExitedProcess,
-} = require('../run/runStore');
-const { parseFeedback } = require('../feedback/feedbackParser');
+} = require('../../run/status/runStore');
+const { parseFeedback } = require('../../revision/feedback/feedbackParser');
 const {
   saveCheckpoint,
   loadCheckpoint,
   deleteCheckpoint,
   assertCheckpointForResume,
-} = require('../checkpoint/checkpointStore');
-const { clearCheckpointIfTerminal } = require('../checkpoint/checkpointLifecycle');
+} = require('../../run/checkpoint/checkpointStore');
+const { clearCheckpointIfTerminal } = require('../../run/checkpoint/checkpointLifecycle');
 const {
   buildLoop1ChildHistory,
   buildLoop2ReplanHistory,
   hasLoop1ChildTriad,
   FEEDBACK_SOURCES,
-} = require('../contracts/loopStateContract');
+} = require('../../run/lineage/loopStateContract');
 const {
   assertParentRunAllowed,
   normalizeGenerationId,
-} = require('../contracts/runLineageContract');
-const { PlanningRun } = require('../run/PlanningRun.model');
-const { buildExecutionInterruptedError } = require('../run/executionInterrupted');
-const { serializeAgentPhaseError } = require('../run/serializeAgentPhaseError');
-const { publishGatePreview } = require('../engines/frUnderstanding/pipelineProgress');
-const { reduceProgressState } = require('../run/progressStateReducer');
+} = require('../../run/lineage/runLineageContract');
+const { PlanningRun } = require('../../run/status/PlanningRun.model');
+const { buildExecutionInterruptedError } = require('../../run/progress/executionInterrupted');
+const { serializeAgentPhaseError } = require('../../run/errors/serializeAgentPhaseError');
+const { publishGatePreview } = require('../../requirements/functional-requirements/progress/pipelineProgress');
+const { reduceProgressState } = require('../../run/progress/progressStateReducer');
 const {
   ACTIVITY_LOG_CAP,
   buildActivityLogEntriesForProgress,
   shouldAppendActivityLog,
-} = require('../run/activityLog');
+} = require('../../run/progress/activityLog');
 const {
   EXECUTION_EVENTS_CAP,
   EVENT_TYPES,
   executionEventFromActivity,
   shouldAppendExecutionEvent,
   buildExecutionEvent,
-} = require('../run/executionEvents');
-const { emitLifecycle } = require('../run/executionObserver');
+} = require('../../run/progress/executionEvents');
+const { emitLifecycle } = require('../../run/progress/executionObserver');
 const {
   assertCallbackConfigured,
   notifyRunAccepted,
@@ -570,7 +570,7 @@ async function executeClaimedRun(runId) {
 
   // catalog Step 2 — attach catalogs on AI service before tools (RULE-11)
   try {
-    const { enrichRunInputWithCatalogs } = require('../knowledge/enrichRunInputWithCatalogs');
+    const { enrichRunInputWithCatalogs } = require('../../intake/catalogs/enrichRunInputWithCatalogs');
     const enriched = await enrichRunInputWithCatalogs(run);
     run = enriched.run;
   } catch (g1Err) {
@@ -581,10 +581,10 @@ async function executeClaimedRun(runId) {
     try {
       const {
         hydrateRunInputFromSnapshot,
-      } = require('../knowledge/hydrateRunInputFromSnapshot');
+      } = require('../../intake/snapshot/hydrateRunInputFromSnapshot');
       const {
         hydrateToolDataFromSnapshot,
-      } = require('../knowledge/hydrateToolDataFromSnapshot');
+      } = require('../../intake/snapshot/hydrateToolDataFromSnapshot');
       const hydrateWallStarted = Date.now();
       const hydrated = await hydrateRunInputFromSnapshot(run, {
         projection: run.job === 'phase_how' ? 'how' : 'what',
@@ -608,7 +608,7 @@ async function executeClaimedRun(runId) {
       }
       // catalog catalogs after S2S hydrate (do not invent snapshot before hydrate)
       try {
-        const { attachKnowledgeCatalogs } = require('../knowledge/attachKnowledgeCatalogs');
+        const { attachKnowledgeCatalogs } = require('../../intake/catalogs/attachKnowledgeCatalogs');
         const g1 = attachKnowledgeCatalogs({
           ...runtimeSnapshot,
           pack: runtimePack,
@@ -667,7 +667,7 @@ async function executeClaimedRun(runId) {
         });
       }
 
-      const { normalizeDeriveLocale } = require('../semantic/buildSemanticDeriveContext');
+      const { normalizeDeriveLocale } = require('../../requirements/shared/input/buildSemanticDeriveContext');
       const deriveLocale = normalizeDeriveLocale(
         run.input?.locale ||
           run.input?.frOpts?.locale ||
@@ -719,7 +719,7 @@ async function executeClaimedRun(runId) {
       };
       let phaseOut;
       if (run.job === 'phase_what') {
-        const { runWhatPhaseLangGraph } = require('../orchestration/runWhatPhaseLangGraph');
+        const { runWhatPhaseLangGraph } = require('../../control/what/run/runWhatPhaseLangGraph');
         phaseOut = await runWhatPhaseLangGraph({
           ...commonPhaseOpts,
           parentRunId,
@@ -742,7 +742,7 @@ async function executeClaimedRun(runId) {
           },
         });
       } else {
-        const { runHowPhaseLangGraph } = require('../orchestration/runHowPhaseLangGraph');
+        const { runHowPhaseLangGraph } = require('../../control/how/run/runHowPhaseLangGraph');
         const howInput = run.input && typeof run.input === 'object' ? run.input : {};
         phaseOut = await runHowPhaseLangGraph({
           ...commonPhaseOpts,
@@ -796,7 +796,7 @@ async function executeClaimedRun(runId) {
         },
       };
       // Fail-fast: tool hard-fail → callback failed + error message (không báo completed).
-      const { howToolFailure, hasPhaseHardToolStop } = require('../orchestration/howPhaseToolNodes');
+      const { howToolFailure, hasPhaseHardToolStop } = require('../../control/how/graph/howPhaseToolNodes');
       const toolFail = howToolFailure(phaseOut.toolResults);
       const hardStop =
         Boolean(toolFail) ||
@@ -1422,7 +1422,7 @@ async function resumeRun(req, res) {
     const {
       normalizeInRunKind,
       isInRunHitlKind,
-    } = require('../orchestration/hitlInterrupt');
+    } = require('../../control/parent/hitl/hitlInterrupt');
 
     // Hybrid HITL — in-run resume payload (clarify|edit_draft). Not Gate 1/2 stamp.
     const explicitInRun =
@@ -1549,7 +1549,7 @@ async function submitFeedback(req, res) {
     });
     existing.lastFeedback = parsed;
     existing.status = 'replanning';
-    const { resolveToolsForImpactScope } = require('../feedback/selectiveReplan');
+    const { resolveToolsForImpactScope } = require('../../revision/feedback/selectiveReplan');
     const selectiveSteps = resolveToolsForImpactScope(parsed.impactScope);
     existing.markModified('lastFeedback');
     await existing.save();

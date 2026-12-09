@@ -3,7 +3,7 @@
  * Does NOT know policy weights; callers pass weights from resolved policy.
  */
 
-const { canonicalizeProjectRoleKey, normalizeRoleKey } = require('./roleKey');
+const { canonicalizeProjectRoleKey, normalizeRoleKey } = require('../../shared/roleKey');
 const { simulateTaskCapacity } = require('./matchingCapacitySim');
 
 const SOFT_KEYS = Object.freeze([

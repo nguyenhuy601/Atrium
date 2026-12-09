@@ -3,14 +3,14 @@
  * Separates proposalEdges vs schedulableEdges (FS lag 0, acyclic).
  */
 
-const { applyDependencyToContainer } = require('../../engines/dependency');
-const { buildDependencyEvidenceCatalog, depTypeOf } = require('./dependencyFacts');
-const { ANALYSIS_STATUS } = require('./dependencyAnalysisStatus');
+const { applyDependencyToContainer } = require('../synthesize/dependency');
+const { buildDependencyEvidenceCatalog, depTypeOf } = require('../prepare/dependencyFacts');
+const { ANALYSIS_STATUS } = require('../schema/dependencyAnalysisStatus');
 const {
   mapEventsToDepType,
   eventsFromDepType,
   normalizeDepEvent,
-} = require('./dependencyTypeMap');
+} = require('../schema/dependencyTypeMap');
 
 const BASIS = new Set(['EXPLICIT', 'INFERRED']);
 const REQUIRED_AT = new Set(['FULL', 'INTEGRATION', 'TEST_ONLY', 'START']);

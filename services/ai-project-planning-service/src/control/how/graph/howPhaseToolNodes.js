@@ -2,8 +2,8 @@
  * HOW tool helpers for howPhaseGraph (ReAct + Pattern B).
  */
 
-const { deepMergePlanningContainers } = require('../tools/mergePlanningContainers');
-const { CANONICAL_ORDER } = require('./howToolDag');
+const { deepMergePlanningContainers } = require('../../../plan/shared/mergePlanningContainers');
+const { CANONICAL_ORDER } = require('../select/howToolDag');
 
 function isPlainObject(value) {
   return value != null && typeof value === 'object' && !Array.isArray(value);

@@ -3,17 +3,17 @@
  * HOW sec + WHAT section tools are NOT here — only Pattern B on phase graph.
  */
 
-const { employeeMatching } = require('./employeeMatching');
-const { requirementAnalysis } = require('./requirementAnalysis');
-const { schedule } = require('./schedule');
-const { sequencing } = require('./sequencing');
-const { hierarchy } = require('./hierarchy');
-const { insights } = require('./insights');
-const { wbs } = require('./wbs');
-const { backlogMap } = require('./backlogMap');
-const { projectPlan } = require('./projectPlan');
-const { whatFr } = require('./whatFr');
-const { WHAT_FR_TOOL } = require('../whatSecs/sectionCatalog');
+const { employeeMatching } = require('../../../plan/schedule/assign/employeeMatchingTool');
+const { requirementAnalysis } = require('../../../requirements/analysis/requirementAnalysisTool');
+const { schedule } = require('../../../plan/schedule/scheduleTool');
+const { sequencing } = require('../../../plan/schedule/critical-path/sequencingTool');
+const { hierarchy } = require('../../../requirements/analysis/hierarchyTool');
+const { insights } = require('../../../requirements/analysis/insightsTool');
+const { wbs } = require('../../../plan/wbs/wbsTool');
+const { backlogMap } = require('../../../plan/wbs/read-stories/backlogMapTool');
+const { projectPlan } = require('../../../plan/finalize/projectPlanTool');
+const { whatFr } = require('../../../requirements/functional-requirements/pipeline/whatFrTool');
+const { WHAT_FR_TOOL } = require('../../../requirements/shared/registry/sectionCatalog');
 const {
   EmployeeMatchingTool,
   RequirementAnalysisTool,
@@ -25,7 +25,7 @@ const {
   WbsTool,
   ProjectPlanTool,
   WhatFrTool,
-} = require('./schemas/toolSchemas');
+} = require('./toolSchemas');
 const PLANNING_REQUIRES = ['approvedSrs'];
 
 /** @type {Readonly<Record<string, object>>} */

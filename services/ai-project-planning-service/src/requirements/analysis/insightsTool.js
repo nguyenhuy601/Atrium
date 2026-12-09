@@ -1,5 +1,5 @@
-const { createEvidence } = require('../evidence/evidence');
-const { runInsightsEngine, applyInsightsToContainer } = require('../engines/insights');
+const { createEvidence } = require('../../context/evidence/evidence');
+const { runInsightsEngine, applyInsightsToContainer } = require('./insights');
 
 async function insights(input = {}, context = {}) {
   const snapshotId = input.snapshotId || null;

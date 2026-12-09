@@ -325,7 +325,7 @@ function runQualityPlanEngine(container = {}, pack = {}) {
     },
   };
 
-  const { stampQualityCoverageMeta } = require('../validation/qualityCoverageGate');
+  const { stampQualityCoverageMeta } = require('../../../judgment/coverage/qualityCoverageGate');
   const stamped = stampQualityCoverageMeta(qualityPlan);
 
   return {
@@ -338,7 +338,7 @@ function runQualityPlanEngine(container = {}, pack = {}) {
 }
 
 function applyQualityPlanToContainer(container, result) {
-  const { stampQualityCoverageMeta } = require('../validation/qualityCoverageGate');
+  const { stampQualityCoverageMeta } = require('../../../judgment/coverage/qualityCoverageGate');
   const qp = result?.qualityPlan
     ? stampQualityCoverageMeta(result.qualityPlan)
     : null;
@@ -356,7 +356,7 @@ function isQualityPlanStructurallyOk(qualityPlan) {
   if (meta.coverageComplete === true) return true;
   if (meta.coverageComplete === false) return false;
   // Unstamped: content alone is NOT enough — evaluateCoverage decides
-  const { evaluateQualityCoverage } = require('../validation/qualityCoverageGate');
+  const { evaluateQualityCoverage } = require('../../../judgment/coverage/qualityCoverageGate');
   return evaluateQualityCoverage(qualityPlan).coverageComplete === true;
 }
 

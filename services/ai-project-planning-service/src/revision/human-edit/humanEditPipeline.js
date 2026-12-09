@@ -9,7 +9,7 @@ const {
   getCurrentRevisionId,
   getRevisionById,
   ORIGINS,
-} = require('./artifactRevision');
+} = require('../artifact/artifactRevision');
 const {
   assertBaseRevision,
   buildChangeEvent,
@@ -18,8 +18,8 @@ const {
 const {
   assessHumanEditImpact,
   applyImpactStaleFlags,
-} = require('./impactAssessment');
-const { newRequestId } = require('./revisionIds');
+} = require('../impact/impactAssessment');
+const { newRequestId } = require('../artifact/revisionIds');
 
 /**
  * Apply field patches onto a content snapshot (shallow entity map by entityId).

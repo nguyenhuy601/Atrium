@@ -5,7 +5,7 @@
  * policyVersion bumps when matrix semantics change.
  */
 
-const { newImpactId } = require('./revisionIds');
+const { newImpactId } = require('../artifact/revisionIds');
 
 const POLICY_VERSION = 'how-impact-v1';
 

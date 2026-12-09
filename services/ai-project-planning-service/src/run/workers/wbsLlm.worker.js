@@ -5,7 +5,7 @@
  */
 
 const path = require('path');
-require('dotenv').config({ path: path.join(__dirname, '..', '..', '.env') });
+require('dotenv').config({ path: path.join(__dirname, '..', '..', '..', '.env') });
 
 const amqp = require('amqplib');
 const {
@@ -16,8 +16,8 @@ const { assertQueuesResilient } = require('@enterprise/shared/messaging/rabbitQu
 const { waitForAmqpClose, sleep } = require('@enterprise/shared/messaging/rabbitReconnect');
 const {
   resolveWbsLlmQueueName,
-} = require('../contracts/howWbsLlmQueueContract');
-const { processWbsLlmJob } = require('../jobs/processWbsLlmJob');
+} = require('../../plan/wbs/contract/howWbsLlmQueueContract');
+const { processWbsLlmJob } = require('../wbs-jobs/processWbsLlmJob');
 
 const mongoUri =
   (process.env.AI_PROJECT_PLANNING_MONGODB_URI || '').trim() || process.env.MONGODB_URI;

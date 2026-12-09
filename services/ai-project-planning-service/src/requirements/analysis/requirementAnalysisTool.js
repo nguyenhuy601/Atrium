@@ -1,6 +1,6 @@
 const crypto = require('crypto');
-const { createEvidence } = require('../evidence/evidence');
-const { computeCoverage, buildGaps } = require('../engines/requirementGaps');
+const { createEvidence } = require('../../context/evidence/evidence');
+const { computeCoverage, buildGaps } = require('./requirementGaps');
 
 function canonicalText(value) {
   return String(value || '').replace(/\s+/g, ' ').trim();
@@ -42,7 +42,7 @@ function listFrs(snapshot = {}) {
   // Semantic Contract P1: Customer Raw canonicalRaw.functional_behavior is FR intake SoT
   if (snapshot?.canonicalRaw && typeof snapshot.canonicalRaw === 'object') {
     try {
-      const { resolveFrListForUnderstanding } = require('../semantic/sectionInputContract');
+      const { resolveFrListForUnderstanding } = require('../shared/input/sectionInputContract');
       const fromCanon = resolveFrListForUnderstanding(snapshot, null);
       if (Array.isArray(fromCanon) && fromCanon.length) return fromCanon;
     } catch {
@@ -305,7 +305,7 @@ async function requirementAnalysis(snapshot = {}, context = {}) {
       runRequirementGapsEngine,
       applyGapToContainer,
       applyDataSectionToContainer,
-    } = require('../engines/requirementGaps');
+    } = require('./requirementGaps');
     const gapEngine = runRequirementGapsEngine(pack);
     updated = applyDataSectionToContainer(container, {
       requirements,

@@ -4,7 +4,7 @@
  *
  * Kinds: clarify | edit_draft | wbs_confirm
  * Default OFF — AGENT_CORE_HITL_INTERRUPT=0
- * WBS staged checkpoint also needs AGENT_CORE_HITL_WBS_CHECKPOINT=1 (see planningRevision/wbsCheckpoint).
+ * WBS staged checkpoint also needs AGENT_CORE_HITL_WBS_CHECKPOINT=1 (see revision/wbs-pin/wbsCheckpoint).
  */
 
 const { interrupt } = require('@langchain/langgraph');
@@ -56,7 +56,7 @@ function awaitInRunHitl(payload = {}) {
   const kind = isInRunHitlKind(rawKind) ? rawKind : 'clarify';
   // wbs_confirm may run when WBS checkpoint flag is on even if generic interrupt is off —
   // but durable resume still requires AGENT_CORE_HITL_INTERRUPT + RedisJSON in production.
-  const { isWbsCheckpointEnabled } = require('../planningRevision/wbsCheckpoint');
+  const { isWbsCheckpointEnabled } = require('../../../revision/wbs-pin/wbsCheckpoint');
   const wbsGate = kind === 'wbs_confirm' && isWbsCheckpointEnabled();
   if (!isHitlInterruptEnabled() && !wbsGate) {
     return { skipped: true, kind, type: 'in_run_hitl' };

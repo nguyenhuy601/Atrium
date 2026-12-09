@@ -3,13 +3,13 @@
  */
 
 const { Annotation, StateGraph, START, END } = require('@langchain/langgraph');
-const { isLlmEnabled } = require('../../runtime/ollamaGenerate');
-const { invokeHowSemanticLlm } = require('../../engines/howSemanticLlm');
+const { isLlmEnabled } = require('../../../llm/runtime/ollamaGenerate');
+const { invokeHowSemanticLlm } = require('../../shared/howSemanticLlm');
 const {
   runDeployPlanEngine,
   applyDeployPlanToContainer,
   isDeployPlanStructurallyOk,
-} = require('../../engines/deployPlan');
+} = require('../build/deployPlan');
 
 function field() {
   return Annotation();
@@ -30,7 +30,7 @@ function checklistKindAllow(items = []) {
 }
 
 function buildDeploySemantic({ pack = {}, container = {}, toolData = {}, env = process.env } = {}) {
-  const { normalizeDeriveLocale } = require('../../semantic/buildSemanticDeriveContext');
+  const { normalizeDeriveLocale } = require('../../../requirements/shared/input/buildSemanticDeriveContext');
   const locale = normalizeDeriveLocale(
     pack?.aiAnalysis?.deriveLocale || pack?.locale || env.PHASE1_DERIVE_LOCALE
   );
@@ -73,7 +73,7 @@ function buildDeploySemantic({ pack = {}, container = {}, toolData = {}, env = p
 async function proposeDeploy({ semantic, basePlan, env, generateJsonFn }) {
   if (!semantic) return { ok: false, skipped: true, meta: { fallbackReason: 'missing_SEMANTIC' } };
   if (!isLlmEnabled(env)) return { ok: false, skipped: true, meta: { fallbackReason: 'LLM_off' } };
-  const { languageInstruction } = require('../../semantic/buildSemanticDeriveContext');
+  const { languageInstruction } = require('../../../requirements/shared/input/buildSemanticDeriveContext');
   const checklistKinds = checklistKindAllow(basePlan?.phase4Checklist || []);
   const system = [
     'You are a deployment planning specialist. Return JSON only.',

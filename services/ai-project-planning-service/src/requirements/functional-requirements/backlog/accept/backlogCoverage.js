@@ -6,7 +6,7 @@
  * Having sourceFrIds link ≠ COVERED.
  */
 
-const { COVERAGE_STATUS } = require('./constants');
+const { COVERAGE_STATUS } = require('../build/constants');
 
 function asList(raw) {
   return (Array.isArray(raw) ? raw : []).map(String).filter(Boolean);

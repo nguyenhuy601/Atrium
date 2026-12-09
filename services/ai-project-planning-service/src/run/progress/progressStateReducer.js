@@ -5,7 +5,7 @@
  * RULE-P05: stale seq ignored; duplicate seq idempotent.
  */
 
-const { SUBSTEPS } = require('../engines/frUnderstanding/pipelineProgress');
+const { SUBSTEPS } = require('../../requirements/functional-requirements/progress/pipelineProgress');
 const { mapPipelineProgressEvent } = require('./mapPipelineProgressEvent');
 
 /** Catalog order for forward-only substep checks */

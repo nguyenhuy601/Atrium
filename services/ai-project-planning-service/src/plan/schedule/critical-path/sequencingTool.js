@@ -1,13 +1,13 @@
-const { createEvidence } = require('../evidence/evidence');
+const { createEvidence } = require('../../../context/evidence/evidence');
 const {
   runSequencingCpm,
   applySequencingCpmToContainer,
-} = require('../engines/sequencingCpm');
+} = require('./sequencingCpm');
 const {
   assembleHowToolContext,
   contextAllowsWork,
   scopeContainerTasksByContext,
-} = require('../semanticLayer/howToolContext');
+} = require('../../../context/assemble/howToolContext');
 
 /** Schedule Sequencing / CPM — hours already on WBS leaves. No effort invent. */
 async function sequencing(input = {}, context = {}) {

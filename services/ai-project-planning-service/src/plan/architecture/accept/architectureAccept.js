@@ -2,7 +2,7 @@
  * Architecture Accept — whitelist vs SEMANTIC ∪ FACTS; drop invent; no synthetic API/DB.
  */
 
-const { clip, LAYERS, IMPACT_LEVELS, assertArchitectureProposeItem } = require('./architectureSchema');
+const { clip, LAYERS, IMPACT_LEVELS, assertArchitectureProposeItem } = require('../schema/architectureSchema');
 
 function normalizeImpactLevel(raw) {
   const v = String(raw || '').toLowerCase();

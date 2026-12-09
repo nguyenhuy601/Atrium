@@ -3,10 +3,10 @@
  * Sec/section = Pattern B subgraph nodes — not catalog invoke.
  */
 
-const { CANONICAL_ORDER: HOW_CANONICAL } = require('./howToolDag');
-const { CANONICAL_ORDER: WHAT_CANONICAL } = require('./whatToolDag');
+const { CANONICAL_ORDER: HOW_CANONICAL } = require('../../how/select/howToolDag');
+const { CANONICAL_ORDER: WHAT_CANONICAL } = require('../../what/select/whatToolDag');
 const { HOW_SEC_PHASE_ONLY } = require('./phaseGraphOnly');
-const { WHAT_SECTION_TOOLS, WHAT_FR_TOOL } = require('../whatSecs/sectionCatalog');
+const { WHAT_SECTION_TOOLS, WHAT_FR_TOOL } = require('../../../requirements/shared/registry/sectionCatalog');
 
 const TOOL_BLURBS = Object.freeze({
   WbsTool: 'LLM WBS from Gate1 Story SoT (approvedBacklogStructure) → Task leaves',

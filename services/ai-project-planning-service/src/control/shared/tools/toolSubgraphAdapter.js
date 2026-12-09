@@ -9,7 +9,7 @@ const {
   mergeCurrentToolName,
   deepMergePlanningContainers,
   preferRight,
-} = require('./sharedPhaseChannels');
+} = require('../../parent/graph/sharedPhaseChannels');
 
 function field() {
   // Parallel Send fan-out: subgraphs echo shared inputs → must not be bare LastValue.
@@ -18,7 +18,7 @@ function field() {
 
 /** Shared Annotation slice for HOW/WHAT sec tool subgraphs (Pattern B). */
 function buildSecSharedAnnotations() {
-  const { reduceToolExecutions } = require('./toolExecutionContract');
+  const { reduceToolExecutions } = require('../../how/graph/toolExecutionContract');
   return {
     pack: field(),
     container: Annotation({
@@ -67,7 +67,7 @@ function isHowSecResultIncomplete(toolName, result) {
   if (source === 'semantic_incomplete') return true;
   if (toolName === 'DependencyTool') {
     try {
-      const { assessDependencyResult } = require('../howSecs/dependencies/dependencyValidation');
+      const { assessDependencyResult } = require('../../../plan/dependency/accept/dependencyValidation');
       const assessment = assessDependencyResult(result, {
         container: null,
         allowTaskIds: null,
@@ -82,7 +82,7 @@ function isHowSecResultIncomplete(toolName, result) {
 
 function resolveDependencyExecutionStatus(result) {
   try {
-    const { assessDependencyResult } = require('../howSecs/dependencies/dependencyValidation');
+    const { assessDependencyResult } = require('../../../plan/dependency/accept/dependencyValidation');
     const assessment = assessDependencyResult(result, {
       allowTaskIds: result?.meta?.analyzedTaskIds || null,
     });
@@ -120,7 +120,7 @@ function makeApplySharedNode(toolName) {
       attemptCountForTool,
       hashToolInput,
       ERROR_CODES,
-    } = require('./toolExecutionContract');
+    } = require('../../how/graph/toolExecutionContract');
     const patch = state.containerPatch;
     const result = state.result;
     const attempt = attemptCountForTool(state, toolName) + 1;
@@ -298,14 +298,14 @@ const HOW_SEC_TOOL_NAMES = Object.freeze([
 const _howSecCache = new Map();
 
 function buildArchitectureToolSubgraph() {
-  const { buildArchitectureSemantic } = require('../howSecs/architecture/architectureSemantic');
-  const { buildArchitectureFacts } = require('../howSecs/architecture/architectureFacts');
-  const { proposeArchitectureWithLlm } = require('../howSecs/architecture/architecturePropose');
+  const { buildArchitectureSemantic } = require('../../../plan/architecture/prepare/architectureSemantic');
+  const { buildArchitectureFacts } = require('../../../plan/architecture/prepare/architectureFacts');
+  const { proposeArchitectureWithLlm } = require('../../../plan/architecture/propose/architecturePropose');
   const {
     acceptArchitectureProposal,
     toArchitectureEngineResult,
-  } = require('../howSecs/architecture/architectureAccept');
-  const { applyArchitectureToContainer } = require('../engines/architecture');
+  } = require('../../../plan/architecture/accept/architectureAccept');
+  const { applyArchitectureToContainer } = require('../../../plan/architecture/architecture');
 
   const State = Annotation.Root({
     ...buildSecSharedAnnotations(),
@@ -441,19 +441,19 @@ function getHowSecToolSubgraph(toolName) {
   if (toolName === 'ArchitectureTool') {
     compiled = buildArchitectureToolSubgraph();
   } else if (toolName === 'DependencyTool') {
-    const { buildDependencySecGraph } = require('../howSecs/dependencies/dependencyGraph');
+    const { buildDependencySecGraph } = require('../../../plan/dependency/graph/dependencyGraph');
     compiled = enhanceSecGraphWithApplyShared(buildDependencySecGraph, 'DependencyTool');
   } else if (toolName === 'RiskTool') {
-    const { buildRiskSecGraph } = require('../howSecs/risks/riskGraph');
+    const { buildRiskSecGraph } = require('../../../plan/risk/graph/riskGraph');
     compiled = enhanceSecGraphWithApplyShared(buildRiskSecGraph, 'RiskTool');
   } else if (toolName === 'QualityPlanTool') {
-    const { buildQualitySecGraph } = require('../howSecs/quality/qualityGraph');
+    const { buildQualitySecGraph } = require('../../../plan/quality/graph/qualityGraph');
     compiled = enhanceSecGraphWithApplyShared(buildQualitySecGraph, 'QualityPlanTool');
   } else if (toolName === 'DeployPlanTool') {
-    const { buildDeploySecGraph } = require('../howSecs/deploy/deployGraph');
+    const { buildDeploySecGraph } = require('../../../plan/deploy/graph/deployGraph');
     compiled = enhanceSecGraphWithApplyShared(buildDeploySecGraph, 'DeployPlanTool');
   } else if (toolName === 'EffortTool') {
-    const { buildEffortRolesSecGraph } = require('../howSecs/effortRoles/effortRolesGraph');
+    const { buildEffortRolesSecGraph } = require('../../../plan/effort/graph/effortRolesGraph');
     compiled = enhanceSecGraphWithApplyShared(buildEffortRolesSecGraph, 'EffortTool');
   } else {
     throw new Error(`No Pattern B sec subgraph for ${toolName}`);
@@ -490,13 +490,13 @@ function buildWhatSectionToolSubgraph(engineId, hooks = {}) {
     return _whatSectionCache.get(cacheKey);
   }
 
-  const { SECTION_LABEL } = require('../semantic/sectionDeriveRegistry');
+  const { SECTION_LABEL } = require('../../../requirements/shared/registry/sectionDeriveRegistry');
   const toolName = `What${SECTION_LABEL[engineId] || String(engineId).toUpperCase()}Tool`;
 
   if (String(engineId) === 'fr') {
-    const { runFrSectionDerive } = require('../semantic/frSectionHooks');
-    const { applyFrToolToState, sparseContainerPatch } = require('./whatPhaseToolNodes');
-    const { WHAT_FR_TOOL } = require('../whatSecs/sectionCatalog');
+    const { runFrSectionDerive } = require('../../../requirements/functional-requirements/pipeline/frSectionHooks');
+    const { applyFrToolToState, sparseContainerPatch } = require('../../what/graph/whatPhaseToolNodes');
+    const { WHAT_FR_TOOL } = require('../../../requirements/shared/registry/sectionCatalog');
 
     const State = Annotation.Root({
       ...buildSecSharedAnnotations(),
@@ -532,7 +532,7 @@ function buildWhatSectionToolSubgraph(engineId, hooks = {}) {
         contextPackage: state.contextPackage || state.frOpts?.reuseContextPackage || null,
         corpus: state.corpus,
       });
-      const { frProposeFailure } = require('../semantic/frProposeFailure');
+      const { frProposeFailure } = require('../../../requirements/functional-requirements/pipeline/frProposeFailure');
       const applied = applyFrToolToState(state, frSem);
       const failure = frProposeFailure(frSem);
       const containerBase =
@@ -592,7 +592,7 @@ function buildWhatSectionToolSubgraph(engineId, hooks = {}) {
     prepareSectionDerive,
     proposeSectionJson,
     acceptSectionDerive,
-  } = require('../semantic/runRawSectionDerive');
+  } = require('../../../requirements/shared/derive/runRawSectionDerive');
 
   const State = Annotation.Root({
     ...buildSecSharedAnnotations(),
@@ -640,7 +640,7 @@ function buildWhatSectionToolSubgraph(engineId, hooks = {}) {
 
     const containerBase =
       state.container && typeof state.container === 'object' ? state.container : {};
-    const { applySectionToolToState } = require('./whatPhaseToolNodes');
+    const { applySectionToolToState } = require('../../what/graph/whatPhaseToolNodes');
     const applied = applySectionToolToState(
       { ...state, srsProposal: state.srsProposal },
       state.engineId || engineId,

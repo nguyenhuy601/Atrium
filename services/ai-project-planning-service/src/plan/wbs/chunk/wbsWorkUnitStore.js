@@ -45,7 +45,7 @@ function clone(unit) {
 function leaseMs(env) {
   const n = Number(env.HOW_WBS_CHUNK_LEASE_MS);
   if (Number.isFinite(n) && n >= 1000) return Math.round(n);
-  const { resolveWbsLlmTimeoutMs } = require('../contracts/howWbsLlmContract');
+  const { resolveWbsLlmTimeoutMs } = require('../contract/howWbsLlmContract');
   return resolveWbsLlmTimeoutMs(env) + 30000;
 }
 

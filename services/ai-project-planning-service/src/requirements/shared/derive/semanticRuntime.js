@@ -3,7 +3,7 @@
  * Capability only — not a hard dependency of every engine node.
  */
 
-const { generateJson, isLlmEnabled } = require('../runtime/ollamaGenerate');
+const { generateJson, isLlmEnabled } = require('../../../llm/runtime/ollamaGenerate');
 
 /**
  * @param {{

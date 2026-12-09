@@ -9,7 +9,7 @@ function preparePhaseSnapshot({
   phase = null,
   pack = {},
 } = {}) {
-  const { assertSnapshotBoundary } = require('../knowledge/assertSnapshotBoundary');
+  const { assertSnapshotBoundary } = require('../../../intake/snapshot/assertSnapshotBoundary');
   const bound = assertSnapshotBoundary({
     snapshotId,
     snapshot,
@@ -19,7 +19,7 @@ function preparePhaseSnapshot({
 
   let boundSnapshot = bound.snapshot;
   try {
-    const { attachKnowledgeCatalogs } = require('../knowledge/attachKnowledgeCatalogs');
+    const { attachKnowledgeCatalogs } = require('../../../intake/catalogs/attachKnowledgeCatalogs');
     const attachInput = {
       ...boundSnapshot,
       pack,

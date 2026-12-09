@@ -6,7 +6,7 @@
  */
 
 const path = require('path');
-require('dotenv').config({ path: path.join(__dirname, '..', '..', '.env') });
+require('dotenv').config({ path: path.join(__dirname, '..', '..', '..', '.env') });
 
 const amqp = require('amqplib');
 const { connectDB, disconnectDB } = require('@enterprise/shared');
@@ -17,8 +17,8 @@ const {
   resolveWbsChunkDlqName,
   resolveWbsChunkPrefetch,
   WBS_CHUNK_SCHEMA_VERSION,
-} = require('../wbsChunk/wbsChunkContract');
-const { processWbsChunk } = require('../wbsChunk/processWbsChunk');
+} = require('../../plan/wbs/chunk/wbsChunkContract');
+const { processWbsChunk } = require('../../plan/wbs/chunk/processWbsChunk');
 
 const mongoUri =
   (process.env.AI_PROJECT_PLANNING_MONGODB_URI || '').trim() || process.env.MONGODB_URI;

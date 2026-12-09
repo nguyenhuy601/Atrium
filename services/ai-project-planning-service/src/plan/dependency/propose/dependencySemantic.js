@@ -3,7 +3,7 @@
  * Fail-closed when no leaves (no invent / no container bypass).
  */
 
-const { clip } = require('../../engines/howSemanticLlm');
+const { clip } = require('../../shared/howSemanticLlm');
 
 const TASK_DESC_CLIP = 240;
 const FR_STATEMENT_CLIP = 280;
@@ -95,13 +95,13 @@ async function buildDependencySemantic({
   snapshot = null,
   snapshotId = null,
 } = {}) {
-  const { normalizeDeriveLocale } = require('../../semantic/buildSemanticDeriveContext');
+  const { normalizeDeriveLocale } = require('../../../requirements/shared/input/buildSemanticDeriveContext');
   const {
     assembleHowToolContext,
     slimLayer,
     contextAllowsWork,
     missingSlotsFor,
-  } = require('../../semanticLayer/howToolContext');
+  } = require('../../../context/assemble/howToolContext');
   const locale = normalizeDeriveLocale(
     pack?.aiAnalysis?.deriveLocale || pack?.locale || env.PHASE1_DERIVE_LOCALE || 'vi'
   );

@@ -3,13 +3,13 @@
  * No heuristicAssign fallback.
  */
 
-const { confirmationFor } = require('./sprintFacts');
-const { applyAllocationToSchedulePlan } = require('../../engines/sprintAllocateFromPbis');
+const { confirmationFor } = require('../prepare/sprintFacts');
+const { applyAllocationToSchedulePlan } = require('./sprintAllocateFromPbis');
 const {
   EXECUTION_STATUS,
   GOAL_SOURCE,
   VALIDATION_STATUS,
-} = require('./sprintSchema');
+} = require('../schema/sprintSchema');
 
 function asArray(value) {
   return Array.isArray(value) ? value : [];

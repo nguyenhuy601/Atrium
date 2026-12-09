@@ -8,7 +8,7 @@
  * Shape: fr-from-cr-v2 (epics[] + parentEpicId required).
  */
 
-const { generateJson, isLlmEnabled } = require('../runtime/ollamaGenerate');
+const { generateJson, isLlmEnabled } = require('../../../llm/runtime/ollamaGenerate');
 const {
   FR_FROM_CR_SHAPE_VERSION,
   isWhatFrFromCrFlagOn,
@@ -18,11 +18,11 @@ const {
   resolveFrFromCrNumCtx,
   resolveFrFromCrTimeoutMs,
   resolveFrFromCrNumPredictForChunk,
-} = require('../contracts/frFromCrContract');
+} = require('./frFromCrContract');
 const {
   reconcileEpicsAcrossChunks,
-} = require('./frEpicCatalog');
-const { buildBacklogStructureFromFr } = require('./backlogStructure/buildBacklogStructureFromFr');
+} = require('../epics/frEpicCatalog');
+const { buildBacklogStructureFromFr } = require('../backlog/build/buildBacklogStructureFromFr');
 
 const NAME_MAX = 240;
 const DESC_MAX = 800;
@@ -172,7 +172,7 @@ function buildFrFromCrPrompt({ crRows = [], localeInstruction = '' } = {}) {
     actor: r.actor,
     priority: r.priority,
   }));
-  const { HIERARCHY_PROMPT_RULES } = require('../semantic/hierarchyPromptRules');
+  const { HIERARCHY_PROMPT_RULES } = require('../prompt/hierarchyPromptRules');
   return [
     localeInstruction || 'Respond in the same language as CR titles.',
     'Propose FR+Epic JSON only. No prose. Never use a Requirement ID as the FR id.',
@@ -503,7 +503,7 @@ async function proposeFrFromCrWithLlm(opts = {}) {
     const {
       normalizeDeriveLocale,
       languageInstruction: langFn,
-    } = require('../semantic/buildSemanticDeriveContext');
+    } = require('../../shared/input/buildSemanticDeriveContext');
     localeInstruction = langFn(
       normalizeDeriveLocale(pack?.aiAnalysis?.deriveLocale || pack?.locale || env.PHASE1_DERIVE_LOCALE)
     );

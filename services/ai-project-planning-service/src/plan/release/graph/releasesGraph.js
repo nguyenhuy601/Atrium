@@ -3,8 +3,8 @@
  */
 
 const { Annotation, StateGraph, START, END } = require('@langchain/langgraph');
-const { isLlmEnabled } = require('../../runtime/ollamaGenerate');
-const { invokeHowSemanticLlm } = require('../../engines/howSemanticLlm');
+const { isLlmEnabled } = require('../../../llm/runtime/ollamaGenerate');
+const { invokeHowSemanticLlm } = require('../../shared/howSemanticLlm');
 
 function field() {
   return Annotation();
@@ -15,13 +15,13 @@ function clip(s, max = 120) {
 }
 
 async function buildReleasesSemantic({ pack = {}, container = {}, env = process.env, contextPackage = null, snapshot = null, snapshotId = null } = {}) {
-  const { normalizeDeriveLocale } = require('../../semantic/buildSemanticDeriveContext');
+  const { normalizeDeriveLocale } = require('../../../requirements/shared/input/buildSemanticDeriveContext');
   const {
     assembleHowToolContext,
     slimLayer,
     contextAllowsWork,
     missingSlotsFor,
-  } = require('../../semanticLayer/howToolContext');
+  } = require('../../../context/assemble/howToolContext');
   const locale = normalizeDeriveLocale(
     pack?.aiAnalysis?.deriveLocale || pack?.locale || env.PHASE1_DERIVE_LOCALE
   );
@@ -65,7 +65,7 @@ async function buildReleasesSemantic({ pack = {}, container = {}, env = process.
 async function proposeReleases({ semantic, facts, env, generateJsonFn }) {
   if (!semantic) return { ok: false, skipped: true, meta: { fallbackReason: 'missing_SEMANTIC' } };
   if (!isLlmEnabled(env)) return { ok: false, skipped: true, meta: { fallbackReason: 'LLM_off' } };
-  const { languageInstruction } = require('../../semantic/buildSemanticDeriveContext');
+  const { languageInstruction } = require('../../../requirements/shared/input/buildSemanticDeriveContext');
   const system = [
     'You are a project release planner. Return JSON only.',
     'Sprint and release names already exist. Do not rename them and do not write a business goal or sprint goal.',

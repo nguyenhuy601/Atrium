@@ -2,19 +2,19 @@
  * LangGraph tool-select nodes — LLM selects tools via tool_calls; no phase DAG/catalog.
  */
 
-const { invokeTool } = require('../registry/toolRegistry');
-const { parseToolCalls } = require('../runtime/intelligenceRuntime');
-const { describePhaseToolsForPrompt } = require('./phaseToolManifest');
+const { invokeTool } = require('../tools/toolRegistry');
+const { parseToolCalls } = require('./intelligenceRuntime');
+const { describePhaseToolsForPrompt } = require('../tools/phaseToolManifest');
 const {
   isHowSecPhaseOnly,
   isWhatSectionPhaseOnly,
   assertPhaseGraphOnly,
-} = require('./phaseGraphOnly');
-const { generateJson, isLlmEnabled } = require('../runtime/ollamaGenerate');
-const { resolveAgentBudget, evaluateStopCondition } = require('./agentBudget');
-const { assertToolOutputHasEvidence } = require('../evidence/evidence');
-const { deepMergePlanningContainers } = require('../tools/mergePlanningContainers');
-const { buildToolContext, buildToolInput } = require('./runToolsSequence');
+} = require('../tools/phaseGraphOnly');
+const { generateJson, isLlmEnabled } = require('../../../llm/runtime/ollamaGenerate');
+const { resolveAgentBudget, evaluateStopCondition } = require('../../parent/budget/agentBudget');
+const { assertToolOutputHasEvidence } = require('../../../context/evidence/evidence');
+const { deepMergePlanningContainers } = require('../../../plan/shared/mergePlanningContainers');
+const { buildToolContext, buildToolInput } = require('../../how/run/runToolsSequence');
 
 function appendMessages(left, right) {
   const base = Array.isArray(left) ? left : [];
@@ -101,7 +101,7 @@ function routeAfterSelectTools(state) {
   const stop = String(state?.stopReason || '');
   if (stop.startsWith('BUDGET_')) return 'assemble';
   try {
-    const { hasPhaseHardToolStop } = require('./howPhaseToolNodes');
+    const { hasPhaseHardToolStop } = require('../../how/graph/howPhaseToolNodes');
     if (hasPhaseHardToolStop(state)) return 'assemble';
   } catch {
     /* optional at boot */
@@ -128,7 +128,7 @@ function buildAgentPrompt(state, phase, tools) {
       : '';
   let howRule = '';
   if (phase === 'how') {
-    const { HOW_TOOL_DEPENDENCIES, howToolDepsSatisfied, successfulHowTools } = require('./howToolDag');
+    const { HOW_TOOL_DEPENDENCIES, howToolDepsSatisfied, successfulHowTools } = require('../../how/select/howToolDag');
     const doneSet = successfulHowTools(state);
     const ready = tools
       .map((t) => t.toolName)
@@ -161,11 +161,11 @@ function buildAgentPrompt(state, phase, tools) {
  */
 function whatRequiredToolsStillMissing(state) {
   try {
-    const { requiredWhatTools, successfulWhatTools } = require('./artifactCompleteness');
+    const { requiredWhatTools, successfulWhatTools } = require('../../../judgment/completeness/artifactCompleteness');
     const done = successfulWhatTools(state);
     const missing = requiredWhatTools().filter((name) => !done.has(name));
     // Do not force UC/Data while FR baseline checkpoint is waiting.
-    const { computeEligibleWhatTools } = require('./computeEligibleWhatTools');
+    const { computeEligibleWhatTools } = require('../../what/select/computeEligibleWhatTools');
     const { eligible } = computeEligibleWhatTools(state);
     const allow = new Set(eligible);
     return missing.filter((name) => allow.has(name));
@@ -182,7 +182,7 @@ function whatRequiredToolsStillMissing(state) {
 function filterWhatToolCallsByEligible(state, toolCalls) {
   const list = Array.isArray(toolCalls) ? toolCalls : [];
   if (!list.length) return list;
-  const { computeEligibleWhatTools } = require('./computeEligibleWhatTools');
+  const { computeEligibleWhatTools } = require('../../what/select/computeEligibleWhatTools');
   const { eligible } = computeEligibleWhatTools(state);
   const allow = new Set(eligible);
   return list.filter((c) => {
@@ -209,7 +209,7 @@ function filterAlreadySuccessfulWhatToolCalls(state, toolCalls) {
   if (!list.length) return list;
   let done;
   try {
-    const { successfulWhatTools } = require('./artifactCompleteness');
+    const { successfulWhatTools } = require('../../../judgment/completeness/artifactCompleteness');
     done = successfulWhatTools(state);
   } catch {
     done = new Set();
@@ -230,7 +230,7 @@ function filterAlreadySuccessfulWhatToolCalls(state, toolCalls) {
 function filterAlreadySuccessfulHowToolCalls(state, toolCalls) {
   const list = Array.isArray(toolCalls) ? toolCalls : [];
   if (!list.length) return list;
-  const { howSucceededTools } = require('./computeEligibleHowTools');
+  const { howSucceededTools } = require('../../how/select/computeEligibleHowTools');
   const done = howSucceededTools(state);
   if (!done.size) return list;
   return list.filter((c) => {
@@ -247,7 +247,7 @@ function filterAlreadySuccessfulHowToolCalls(state, toolCalls) {
 function filterHowToolCallsByEligible(state, toolCalls) {
   const list = Array.isArray(toolCalls) ? toolCalls : [];
   if (!list.length) return list;
-  const { computeEligibleHowTools } = require('./computeEligibleHowTools');
+  const { computeEligibleHowTools } = require('../../how/select/computeEligibleHowTools');
   const { eligible } = computeEligibleHowTools(state);
   const allow = new Set(eligible);
   return list.filter((c) => {
@@ -273,8 +273,8 @@ function filterHowToolCallsBySoftDeps(state, toolCalls) {
 
 function howRequiredToolsStillMissing(state) {
   try {
-    const { howReactCatalogTools } = require('./computeEligibleHowTools');
-    const { successfulHowTools } = require('./howToolDag');
+    const { howReactCatalogTools } = require('../../how/select/computeEligibleHowTools');
+    const { successfulHowTools } = require('../../how/select/howToolDag');
     const done = successfulHowTools(state);
     return howReactCatalogTools().filter((name) => !done.has(name));
   } catch {
@@ -288,7 +288,7 @@ function howRequiredToolsStillMissing(state) {
  * @returns {{ tool_calls: object[], done: boolean, stub: boolean, eligible?: string[], running?: string[] }}
  */
 function decideWhatByEligible(state) {
-  const { computeEligibleWhatTools } = require('./computeEligibleWhatTools');
+  const { computeEligibleWhatTools } = require('../../what/select/computeEligibleWhatTools');
   const { eligible, running } = computeEligibleWhatTools(state);
   if (!eligible.length) {
     return {
@@ -423,7 +423,7 @@ function stubDecideToolCalls(state, tools, phase) {
   const howReady =
     phase === 'how'
       ? (() => {
-          const { howToolDepsSatisfied } = require('./howToolDag');
+          const { howToolDepsSatisfied } = require('../../how/select/howToolDag');
           return (name) => howToolDepsSatisfied(name, done);
         })()
       : () => true;
@@ -464,7 +464,7 @@ function stubDecideToolCalls(state, tools, phase) {
   if (!nextName && phase === 'how') {
     // Canonical phase order — do not wander into optional secs before Schedule.
     try {
-      const { CANONICAL_ORDER } = require('./howToolDag');
+      const { CANONICAL_ORDER } = require('../../how/select/howToolDag');
       nextName = CANONICAL_ORDER.find(
         (n) => tools.some((t) => t.toolName === n) && !done.has(n) && howReady(n)
       );
@@ -528,7 +528,7 @@ function createSelectToolsNode(hooks = {}) {
       ACTIVITY_KINDS,
       buildActivity,
       listRequirementIdsFromState,
-    } = require('../run/activityLog');
+    } = require('../../../run/progress/activityLog');
     await onProgress?.({
       node: 'selectTools',
       phase,
@@ -557,7 +557,7 @@ function createSelectToolsNode(hooks = {}) {
       STOP_TOOL_FAILED,
       hasPhaseHardToolStop,
       findStuckIncompleteTool,
-    } = require('./howPhaseToolNodes');
+    } = require('../../how/graph/howPhaseToolNodes');
 
     // Hard gate (incl. custom decideToolCalls): never re-Send tools already successful / ineligible.
     if (phase === 'what') {
@@ -565,7 +565,7 @@ function createSelectToolsNode(hooks = {}) {
         computeEligibleWhatTools,
         detectWhatSelectDeadlock,
         isWhatCatalogComplete,
-      } = require('./computeEligibleWhatTools');
+      } = require('../../what/select/computeEligibleWhatTools');
       if (hasPhaseHardToolStop(state)) {
         const hardFail = (Array.isArray(state?.toolResults) ? state.toolResults : []).find(
           (row) => row?.error
@@ -666,7 +666,7 @@ function createSelectToolsNode(hooks = {}) {
         isHowReadyForFinalize,
         detectHowSelectDeadlock,
         forceRerunPendingTools,
-      } = require('./computeEligibleHowTools');
+      } = require('../../how/select/computeEligibleHowTools');
       if (hasPhaseHardToolStop(state)) {
         const hardFail = (Array.isArray(state?.toolResults) ? state.toolResults : []).find(
           (row) => row?.error
@@ -789,7 +789,7 @@ function createSelectToolsNode(hooks = {}) {
     const content = decision.done ? 'done' : `calling ${tool_calls.length} tool(s)`;
     let aiMessage;
     try {
-      const { listPlainToolNames, normalizeAssistantAiMessage } = require('./phasePlainToolNode');
+      const { listPlainToolNames, normalizeAssistantAiMessage } = require('../tools/phasePlainToolNode');
       const plainSet = new Set(listPlainToolNames(phase));
       const hasPlain = tool_calls.some((c) => plainSet.has(c.name || c.toolName));
       if (hasPlain) {
@@ -814,7 +814,7 @@ function createSelectToolsNode(hooks = {}) {
     if (stuckIncompleteError) update.toolResults = [stuckIncompleteError];
     if (phase === 'what' && state.whatTiming) {
       try {
-        const { accumulateStage } = require('./whatTiming');
+        const { accumulateStage } = require('../../what/run/whatTiming');
         update.whatTiming = accumulateStage(state.whatTiming, 'selectTools', {
           ms: Math.max(0, Date.now() - selectStarted),
           llmCalls: selectLlmCalls,
@@ -831,7 +831,7 @@ function createSelectToolsNode(hooks = {}) {
 async function executeHowToolCall(state, toolName, args, hooks = {}) {
   const onProgress = hooks.onProgress || null;
   if (isHowSecPhaseOnly(toolName)) assertPhaseGraphOnly(toolName, 'how');
-  const { ACTIVITY_KINDS, buildActivity, listRequirementIdsFromState } = require('../run/activityLog');
+  const { ACTIVITY_KINDS, buildActivity, listRequirementIdsFromState } = require('../../../run/progress/activityLog');
   const howReqIds = listRequirementIdsFromState(state);
   await onProgress?.({
     node: 'call_tool',
@@ -875,7 +875,7 @@ async function executeHowToolCall(state, toolName, args, hooks = {}) {
       attemptCountForTool,
       hashToolInput,
       ERROR_CODES,
-    } = require('./toolExecutionContract');
+    } = require('../../how/graph/toolExecutionContract');
     const attempt = attemptCountForTool(state, toolName) + 1;
     const inputHash = hashToolInput(toolName, {
       snapshotId: state.snapshotId,
@@ -883,7 +883,7 @@ async function executeHowToolCall(state, toolName, args, hooks = {}) {
         ? layerBase.planning.tasks.length
         : 0,
     });
-    const { runWithHowToolActivity, runWithActivityHeartbeat } = require('./howActivityProgress');
+    const { runWithHowToolActivity, runWithActivityHeartbeat } = require('../../how/run/howActivityProgress');
     const toolOut = await runWithActivityHeartbeat(
       onProgress,
       {
@@ -949,7 +949,7 @@ async function executeHowToolCall(state, toolName, args, hooks = {}) {
         },
         startedAt: new Date(stepStarted).toISOString(),
       });
-      const { STOP_TOOL_FAILED } = require('./howPhaseToolNodes');
+      const { STOP_TOOL_FAILED } = require('../../how/graph/howPhaseToolNodes');
       return {
         toolExecutions: [execution],
         toolResults: [executionToLegacyToolResult(execution)],
@@ -980,7 +980,7 @@ async function executeHowToolCall(state, toolName, args, hooks = {}) {
         },
         startedAt: new Date(stepStarted).toISOString(),
       });
-      const { STOP_TOOL_FAILED } = require('./howPhaseToolNodes');
+      const { STOP_TOOL_FAILED } = require('../../how/graph/howPhaseToolNodes');
       return {
         toolExecutions: [execution],
         toolResults: [executionToLegacyToolResult(execution)],
@@ -1022,7 +1022,7 @@ async function executeHowToolCall(state, toolName, args, hooks = {}) {
     // Immutable WBS revision stamp after successful WbsTool (RULE-REV-01) — always on.
     if (toolName === 'WbsTool' && containerPatch) {
       try {
-        const { stampWbsRevisionAfterTool } = require('../planningRevision/wbsCheckpoint');
+        const { stampWbsRevisionAfterTool } = require('../../../revision/wbs-pin/wbsCheckpoint');
         const stamped = stampWbsRevisionAfterTool(containerPatch, {
           runId: state.runId || null,
           toolName: 'WbsTool',
@@ -1080,8 +1080,8 @@ async function executeHowToolCall(state, toolName, args, hooks = {}) {
       executionToLegacyToolResult,
       attemptCountForTool,
       hashToolInput,
-    } = require('./toolExecutionContract');
-    const { STOP_TOOL_FAILED } = require('./howPhaseToolNodes');
+    } = require('../../how/graph/toolExecutionContract');
+    const { STOP_TOOL_FAILED } = require('../../how/graph/howPhaseToolNodes');
     const execution = createToolExecution({
       toolName,
       status: 'failed',
@@ -1113,10 +1113,10 @@ async function executeWhatToolCall(state, toolName, args, hooks = {}) {
     applyFrToolToState,
     applySectionToolToState,
     ensureProposal,
-  } = require('./whatPhaseToolNodes');
-  const { WHAT_FR_TOOL, WHAT_SECTION_TOOLS } = require('../whatSecs/sectionCatalog');
-  const { prepareSectionDerive, assertCriticalDeriveOk } = require('../semantic/runRawSectionDerive');
-  const { shouldRawDeriveSection } = require('../semantic/rawSectionDerivePolicy');
+  } = require('../../what/graph/whatPhaseToolNodes');
+  const { WHAT_FR_TOOL, WHAT_SECTION_TOOLS } = require('../../../requirements/shared/registry/sectionCatalog');
+  const { prepareSectionDerive, assertCriticalDeriveOk } = require('../../../requirements/shared/derive/runRawSectionDerive');
+  const { shouldRawDeriveSection } = require('../../../requirements/shared/registry/rawSectionDerivePolicy');
 
   if (toolName === WHAT_FR_TOOL || isWhatSectionPhaseOnly(toolName)) {
     assertPhaseGraphOnly(toolName, 'what');
@@ -1127,7 +1127,7 @@ async function executeWhatToolCall(state, toolName, args, hooks = {}) {
       ? 'fr'
       : (WHAT_SECTION_TOOLS.find((s) => s.toolName === toolName) || {}).engineId || null;
 
-  const { ACTIVITY_KINDS, buildActivity, listRequirementIdsFromState } = require('../run/activityLog');
+  const { ACTIVITY_KINDS, buildActivity, listRequirementIdsFromState } = require('../../../run/progress/activityLog');
   const whatReqIds = listRequirementIdsFromState(state);
   await onProgress?.({
     node: 'call_tool',
@@ -1143,14 +1143,14 @@ async function executeWhatToolCall(state, toolName, args, hooks = {}) {
   });
 
   const stepStarted = Date.now();
-  const { runWithActivityHeartbeat } = require('./howActivityProgress');
+  const { runWithActivityHeartbeat } = require('../../how/run/howActivityProgress');
   try {
     const proposal = ensureProposal(state);
     const env = state.env || process.env;
 
     if (engineId === 'fr') {
-      const { runFrSectionDerive } = require('../semantic/frSectionHooks');
-      const { applyFrToolToState } = require('./whatPhaseToolNodes');
+      const { runFrSectionDerive } = require('../../../requirements/functional-requirements/pipeline/frSectionHooks');
+      const { applyFrToolToState } = require('../../what/graph/whatPhaseToolNodes');
       const frSem = await runWithActivityHeartbeat(
         onProgress,
         {
@@ -1171,12 +1171,12 @@ async function executeWhatToolCall(state, toolName, args, hooks = {}) {
             runId: state.runId || null,
           })
       );
-      const { frProposeFailure } = require('../semantic/frProposeFailure');
+      const { frProposeFailure } = require('../../../requirements/functional-requirements/pipeline/frProposeFailure');
       const applied = applyFrToolToState(state, frSem);
       const frFailure = frProposeFailure(frSem);
       if (frFailure) {
         const durationMs = Math.max(0, Date.now() - stepStarted);
-        const { STOP_TOOL_FAILED } = require('./howPhaseToolNodes');
+        const { STOP_TOOL_FAILED } = require('../../how/graph/howPhaseToolNodes');
         const containerBase =
           state.container && typeof state.container === 'object' ? state.container : {};
         let containerPatch = null;
@@ -1402,7 +1402,7 @@ async function executeWhatToolCall(state, toolName, args, hooks = {}) {
     };
   } catch (err) {
     const durationMs = Math.max(0, Date.now() - stepStarted);
-    const { STOP_TOOL_FAILED } = require('./howPhaseToolNodes');
+    const { STOP_TOOL_FAILED } = require('../../how/graph/howPhaseToolNodes');
     return {
       toolResults: [
         {

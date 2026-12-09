@@ -11,7 +11,7 @@ const {
   succeededValidatedTools,
   latestExecutionByTool,
   attemptCountForTool,
-} = require('./toolExecutionContract');
+} = require('../graph/toolExecutionContract');
 
 const DEFAULT_MAX_ATTEMPTS = 3;
 
@@ -188,7 +188,7 @@ function computeEligibleHowTools(state, opts = {}) {
       const {
         isWbsCheckpointEnabled,
         needsWbsConfirm,
-      } = require('../planningRevision/wbsCheckpoint');
+      } = require('../../../revision/wbs-pin/wbsCheckpoint');
       if (isWbsCheckpointEnabled() && needsWbsConfirm(state)) {
         blocked.push({
           toolName,
@@ -211,7 +211,7 @@ function computeEligibleHowTools(state, opts = {}) {
 
 function isHowReadyForFinalize(state, opts = {}) {
   if (!opts.required) {
-    const { readyToFinalize } = require('../agents/how/howSupervisor');
+    const { readyToFinalize } = require('../supervisor/howSupervisor');
     if (!readyToFinalize(state)) return false;
     if (forceRerunPendingTools(state).length) return false;
     return true;

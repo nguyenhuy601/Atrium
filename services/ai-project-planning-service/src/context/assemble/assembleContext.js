@@ -3,8 +3,8 @@
  * Required records come from the relation walk. Fusion only ranks optional hits.
  */
 
-const { sha256 } = require('./hash');
-const { reciprocalRankFusion } = require('./rankFusion');
+const { sha256 } = require('../compile/hash');
+const { reciprocalRankFusion } = require('../retrieve/rankFusion');
 const { splitByAdmission } = require('./admit');
 
 const RETRIEVAL_VERSION = 'retrieval-v1';

@@ -12,7 +12,7 @@ const {
   isAssignableCandidate,
   roleKeysForMatch,
 } = require('./assignmentCriteria');
-const { canonicalizeProjectRoleKey } = require('./roleKey');
+const { canonicalizeProjectRoleKey } = require('../../shared/roleKey');
 
 const RATIONALE_MAX = 160;
 const HOURS_PER_FTE = 40;

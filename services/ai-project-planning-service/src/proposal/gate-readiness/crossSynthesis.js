@@ -2,7 +2,7 @@
  * Cross-check helpers. Synthesis hints only — Meta Gate owns full readiness.
  */
 
-const { applyProposalFragment } = require('./srsProposalReducer');
+const { applyProposalFragment } = require('../reduce/srsProposalReducer');
 const { applyCompleteness } = require('./completeness');
 
 function runCrossChecks(proposal) {

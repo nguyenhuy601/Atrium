@@ -1,5 +1,5 @@
 const { getRedisClient } = require('@enterprise/shared');
-const { PlanningRun } = require('../run/PlanningRun.model');
+const { PlanningRun } = require('../status/PlanningRun.model');
 const { checkpointKey } = require('./redisKeys');
 const { normalizeAgentState } = require('./agentStateSchema');
 

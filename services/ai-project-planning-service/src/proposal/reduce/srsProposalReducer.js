@@ -4,10 +4,10 @@
  * RULE-ONE-SECTION-WRITE-01: one section per call.
  */
 
-const { createEmptySrsProposal, isSrsProposal } = require('./srsProposalSchema');
+const { createEmptySrsProposal, isSrsProposal } = require('../schema/srsProposalSchema');
 const { frLogicalId } = require('./logicalId');
-const { REDUCER_SECTION_KEYS, isLegacySection } = require('./contracts/analysisSections');
-const { normalizeProposalItem } = require('./contracts/proposalItem');
+const { REDUCER_SECTION_KEYS, isLegacySection } = require('../schema/analysisSections');
+const { normalizeProposalItem } = require('../schema/proposalItem');
 
 const SECTION_KEYS = new Set(REDUCER_SECTION_KEYS);
 

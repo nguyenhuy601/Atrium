@@ -16,7 +16,7 @@ async function runFrSemanticFromJob(job, opts = {}) {
     });
   }
 
-  const { loadContextPackage } = require('../graph/persistContextPackage');
+  const { loadContextPackage } = require('../persistContextPackage');
   const ctx = loadContextPackage(job.contextRef, opts.env || process.env) || {};
   const snapshot = payload.snapshot || ctx.snapshot || null;
   if (!snapshot || typeof snapshot !== 'object') {
@@ -28,7 +28,7 @@ async function runFrSemanticFromJob(job, opts = {}) {
     };
   }
 
-  const { runFrSectionDerive } = require('../../semantic/frSectionHooks');
+  const { runFrSectionDerive } = require('../../../requirements/functional-requirements/pipeline/frSectionHooks');
   const out = await runFrSectionDerive({
     snapshot,
     pack: payload.pack || ctx.pack || {},

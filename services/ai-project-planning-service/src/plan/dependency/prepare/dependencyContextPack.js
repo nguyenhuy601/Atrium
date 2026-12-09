@@ -3,7 +3,7 @@
  * Keep requirement text the synthesizer needs (statement, AC, cited FR first).
  */
 
-const { clip } = require('./howSemanticLlm');
+const { clip } = require('../../shared/howSemanticLlm');
 const { isLeafTask } = require('./dependencyFromSrs');
 
 const DEFAULT_MAX_TASKS = 36;
@@ -223,7 +223,7 @@ function requirementFromCompiled(compiled) {
 }
 
 function buildDependencyContextPack(container = {}, pack = {}, opts = {}) {
-  const { compileContext } = require('../dataPlane/compileContext');
+  const { compileContext } = require('../../../context/compile/compileContext');
   const tasks = Array.isArray(container?.planning?.tasks) ? container.planning.tasks : [];
   const task = buildTaskContext(tasks, opts);
   const compiled = compileContext({

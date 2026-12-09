@@ -7,7 +7,7 @@ const {
   ANALYSIS_PROPOSAL_KIND,
   ANALYSIS_SECTION_KEYS,
   LEGACY_SECTION_KEYS,
-} = require('./contracts/analysisSections');
+} = require('./analysisSections');
 
 const SRS_PROPOSAL_SCHEMA_VERSION = 1;
 

@@ -46,11 +46,11 @@ async function dispatchWbsChunk(spec, env = process.env) {
   }
 
   try {
-    const { isLlmJobsWbsEnabled, isJobTypeEnabled, JOB_TYPES } = require('../llmJobs/llmJobContract');
+    const { isLlmJobsWbsEnabled, isJobTypeEnabled, JOB_TYPES } = require('../../../run/queue/llmJobContract');
     let published;
     let llmJob = null;
     if (isLlmJobsWbsEnabled(env) && isJobTypeEnabled(JOB_TYPES.WBS_CHUNK, env)) {
-      const { enqueueLlmJob } = require('../llmJobs/enqueueLlmJob');
+      const { enqueueLlmJob } = require('../../../run/queue/enqueueLlmJob');
       llmJob = await enqueueLlmJob(
         {
           jobType: JOB_TYPES.WBS_CHUNK,

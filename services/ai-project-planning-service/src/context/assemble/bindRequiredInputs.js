@@ -3,9 +3,9 @@
  * Required must appear in prompt regardless of retrieve topK.
  */
 
-const { matchesScope, resolveScopeFromSnapshot } = require('./scopeFilter');
+const { matchesScope, resolveScopeFromSnapshot } = require('../retrieve/scopeFilter');
 const { filterDocsForGenerate, withProvenanceDefaults, ORIGIN, APPROVAL } =
-  require('./provenanceFilters');
+  require('../retrieve/provenanceFilters');
 
 const DEFAULT_REQUIRED_MAX_CHARS = 12000;
 

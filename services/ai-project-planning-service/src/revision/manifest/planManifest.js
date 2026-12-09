@@ -2,8 +2,8 @@
  * Plan manifest — Gate2 / plan materialize must approve & materialize a concrete revision set.
  */
 
-const { newRevisionId } = require('./revisionIds');
-const { getCurrentRevisionId } = require('./artifactRevision');
+const { newRevisionId } = require('../artifact/revisionIds');
+const { getCurrentRevisionId } = require('../artifact/artifactRevision');
 
 /**
  * Enrich finalizePlan-style manifest with current artifact revision ids.

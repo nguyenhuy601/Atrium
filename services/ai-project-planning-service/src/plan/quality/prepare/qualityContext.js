@@ -165,7 +165,7 @@ async function buildQualitySemantic({ pack = {}, container = {}, toolData = {}, 
     assembleHowToolContext,
     contextAllowsWork,
     missingSlotsFor,
-  } = require('../../semanticLayer/howToolContext');
+  } = require('../../../context/assemble/howToolContext');
   const layer = await assembleHowToolContext({
     purpose: 'QUALITY',
     pack,

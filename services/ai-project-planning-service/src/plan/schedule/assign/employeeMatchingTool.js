@@ -1,13 +1,13 @@
-const { createEvidence } = require('../evidence/evidence');
+const { createEvidence } = require('../../../context/evidence/evidence');
 const {
   runEmployeeMatching,
   applyMatchingToContainer,
-} = require('../engines/employeeMatching');
+} = require('./employeeMatching');
 const {
   assembleHowToolContext,
   contextAllowsWork,
   scopeContainerTasksByContext,
-} = require('../semanticLayer/howToolContext');
+} = require('../../../context/assemble/howToolContext');
 
 /** employeeMatching Employee Matching — Fit → Feasible → featureOwner. */
 async function employeeMatching(input = {}, context = {}) {

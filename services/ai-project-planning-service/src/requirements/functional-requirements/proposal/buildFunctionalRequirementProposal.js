@@ -7,7 +7,7 @@
 const {
   normalizeProposalItem,
   assertBrDerivedFrInvariant,
-} = require('../contracts/proposalItem');
+} = require('./proposalItem');
 
 function mapRequirementStatus(req) {
   const raw = String(req?.status || '').toUpperCase();

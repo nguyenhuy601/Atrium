@@ -3,11 +3,11 @@
  * Does not write proposals. LangGraph Send executes the layer.
  */
 
-const { HOW_TOOL_DEPENDENCIES } = require('../../orchestration/howToolDag');
-const { buildInputManifest } = require('../core/inputManifest');
-const { buildContextSlice } = require('../core/contextSlice');
-const { canReuseResult, isNoProgress } = require('../core/agentResult');
-const { mergeParallelToolContainers } = require('../../tools/mergePlanningContainers');
+const { HOW_TOOL_DEPENDENCIES } = require('../select/howToolDag');
+const { buildInputManifest } = require('../../parent/supervisor/inputManifest');
+const { buildContextSlice } = require('../../parent/supervisor/contextSlice');
+const { canReuseResult, isNoProgress } = require('../../parent/supervisor/agentResult');
+const { mergeParallelToolContainers } = require('../../../plan/shared/mergePlanningContainers');
 
 /** Quality context does not read analyses.dependency — whole tool stays on the WBS layer. */
 const QUALITY_READS_DEPENDENCY = false;

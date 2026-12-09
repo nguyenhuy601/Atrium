@@ -4,25 +4,25 @@
  * Prompt uses wbs-chunk-semantic-v1 + soft token budget / bisect (never strip AC).
  */
 
-const { generateJson } = require('../runtime/ollamaGenerate');
-const { cachedGenerateJson } = require('../artifacts/cachedGenerateJson');
+const { generateJson } = require('../../../llm/runtime/ollamaGenerate');
+const { cachedGenerateJson } = require('../../../llm/cache/cachedGenerateJson');
 const {
   resolveWbsLlmNumPredict,
   resolveWbsLlmNumCtx,
   resolveWbsLlmTimeoutMs,
   resolveWbsLlmMaxRepair,
-} = require('../contracts/howWbsLlmContract');
+} = require('../contract/howWbsLlmContract');
 const {
   acceptWbsStoryTasks,
   buildBudgetedWbsStoryLlmPrompt,
   resolveAcRefToWhitelist,
   formatAcContractRepair,
-} = require('../engines/wbsProposeLlm');
+} = require('../propose/wbsProposeLlm');
 const {
   assessInputReadiness,
   assessDecompositionQuality,
   formatRepairFeedback,
-} = require('../engines/wbsDecompositionQuality');
+} = require('../accept/wbsDecompositionQuality');
 
 function coveredFrIds(leaves) {
   const ids = new Set();

@@ -3,10 +3,10 @@
  * Legacy enterTools / per-engine fan-out removed — sections run via Pattern B.
  */
 
-const { applyProposalFragment } = require('../srsProposal/srsProposalReducer');
-const { createEmptySrsProposal, isSrsProposal } = require('../srsProposal/srsProposalSchema');
-const { buildFoundationUnderstanding, applyFoundationToProposal } = require('../srsProposal/foundation');
-const { runMetaGate } = require('../srsProposal/metaGate');
+const { applyProposalFragment } = require('../../../proposal/reduce/srsProposalReducer');
+const { createEmptySrsProposal, isSrsProposal } = require('../../../proposal/schema/srsProposalSchema');
+const { buildFoundationUnderstanding, applyFoundationToProposal } = require('../../../proposal/foundation/foundation');
+const { runMetaGate } = require('../../../proposal/gate-readiness/metaGate');
 
 const META_GATE_NODE_ID = 'metaGate';
 
@@ -35,7 +35,7 @@ function ensureProposal(state) {
  * RULE-META-01: no LLM, no applyRawSectionDerive, no domain candidate production.
  */
 async function runMetaGateNode(state) {
-  const { markStage, startSpan } = require('./whatTiming');
+  const { markStage, startSpan } = require('../run/whatTiming');
   let whatTiming = state.whatTiming || null;
   const endMeta = startSpan();
   let proposal = ensureProposal(state);

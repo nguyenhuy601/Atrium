@@ -2,7 +2,7 @@
  * Append-only human/system change events for HOW planning artifacts.
  */
 
-const { newEventId, newRequestId } = require('./revisionIds');
+const { newEventId, newRequestId } = require('../artifact/revisionIds');
 
 const ConflictError = class extends Error {
   constructor(message, extras = {}) {

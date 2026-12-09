@@ -4,8 +4,8 @@
  * Not frDecomposeLlm.
  */
 
-const { generateJson, isLlmEnabled } = require('../runtime/ollamaGenerate');
-const { buildBacklogStructureFromFr } = require('./backlogStructure/buildBacklogStructureFromFr');
+const { generateJson, isLlmEnabled } = require('../../../llm/runtime/ollamaGenerate');
+const { buildBacklogStructureFromFr } = require('../backlog/build/buildBacklogStructureFromFr');
 
 const NAME_MAX = 240;
 
@@ -32,7 +32,7 @@ function frPayload(items = []) {
 }
 
 function buildAssignFrEpicsPrompt({ frRows = [], localeInstruction = '' } = {}) {
-  const { HIERARCHY_PROMPT_RULES } = require('../semantic/hierarchyPromptRules');
+  const { HIERARCHY_PROMPT_RULES } = require('../prompt/hierarchyPromptRules');
   return [
     localeInstruction || 'Respond in the same language as FR titles.',
     'Assign FR→Epic JSON only. No prose. Do NOT invent or rewrite Story/FR titles or AC.',

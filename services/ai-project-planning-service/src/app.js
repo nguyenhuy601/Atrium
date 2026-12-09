@@ -2,7 +2,7 @@ const express = require('express');
 const { createCorsMiddleware } = require('@enterprise/shared/middleware/corsPolicy');
 const internalGatewayAuth = require('@enterprise/shared/middleware/internalGatewayAuth');
 
-const planningRoutes = require('./routes/internal/planning.routes');
+const planningRoutes = require('./http/routes/planning.routes');
 
 const app = express();
 app.use(createCorsMiddleware());

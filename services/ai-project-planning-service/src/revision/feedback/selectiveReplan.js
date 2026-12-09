@@ -7,7 +7,7 @@
 const {
   HOW_PHASE_TOOL_STEPS,
   resolveStepsForToolNames,
-} = require('../orchestration/jobToToolsMap');
+} = require('../../control/how/select/jobToToolsMap');
 
 const SCOPE_TO_TOOLS = Object.freeze({
   resource: ['ScheduleTool'],

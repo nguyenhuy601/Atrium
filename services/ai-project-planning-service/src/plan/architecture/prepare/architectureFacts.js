@@ -2,7 +2,7 @@
  * Architecture Fact Tool — project real capability/gap/catalog only (no synthetic API/DB).
  */
 
-const { clip } = require('./architectureSchema');
+const { clip } = require('../schema/architectureSchema');
 
 /**
  * @param {{ semantic: object, allowLists: object }} ctx

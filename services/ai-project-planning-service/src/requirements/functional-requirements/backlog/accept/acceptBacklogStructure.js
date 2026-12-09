@@ -2,8 +2,8 @@
  * Final contract validate after IDs + parents resolved.
  */
 
-const { recomputeParentIndexes, isFeatureId, isEpicId, isStoryId } = require('./backlogIdentity');
-const { SHAPE_VERSION } = require('./constants');
+const { recomputeParentIndexes, isFeatureId, isEpicId, isStoryId } = require('../build/backlogIdentity');
+const { SHAPE_VERSION } = require('../build/constants');
 
 function acceptBacklogStructure(structure = {}, opts = {}) {
   const errors = [];

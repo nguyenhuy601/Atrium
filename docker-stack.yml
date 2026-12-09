@@ -546,7 +546,7 @@ services:
 
   ai-project-planning-llm-jobs-worker:
     image: ${AI_PROJECT_PLANNING_SERVICE_IMAGE}
-    command: ["node", "src/workers/llmJobs.worker.js"]
+    command: ["node", "src/run/workers/llmJobs.worker.js"]
     env_file:
       - .env
       - ./services/ai-project-planning-service/.env

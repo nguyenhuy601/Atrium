@@ -5,10 +5,10 @@
  */
 
 const { runCrossChecks, buildSynthesisResult } = require('./crossSynthesis');
-const { applyProposalFragment } = require('./srsProposalReducer');
-const { computeAllSectionReviews } = require('./contracts/sectionReviewStatus');
+const { applyProposalFragment } = require('../reduce/srsProposalReducer');
+const { computeAllSectionReviews } = require('./sectionReviewStatus');
 const { computeGate1Readiness } = require('./gate1ReadinessPolicy');
-const { ANALYSIS_PROPOSAL_KIND } = require('./contracts/analysisSections');
+const { ANALYSIS_PROPOSAL_KIND } = require('../schema/analysisSections');
 
 function countSection(proposal, section) {
   const items = proposal?.generated?.[section]?.items;

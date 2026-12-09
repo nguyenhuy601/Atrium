@@ -2,7 +2,7 @@
  * Post-expand validation — never mutates allocation. Issues are for LLM repair / PM.
  */
 
-const { VALIDATION_STATUS } = require('../howSecs/sprint/sprintSchema');
+const { VALIDATION_STATUS } = require('../schema/sprintSchema');
 
 function asArray(value) {
   return Array.isArray(value) ? value : [];

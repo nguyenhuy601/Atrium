@@ -4,7 +4,7 @@
  */
 
 const { QWEN_PLUS_MAX_OUTPUT_TOKENS } = require('@enterprise/shared/llm/openaiCompatibleClient');
-const { modelOutputCeiling } = require('../runtime/modelOutputBudget');
+const { modelOutputCeiling } = require('../../../llm/runtime/modelOutputBudget');
 
 /**
  * Completion budget for one FR node inside a chunk (name, AC, sourceCrIds, parentEpicId).

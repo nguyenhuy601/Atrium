@@ -2,7 +2,7 @@
  * RAG retrieve via Qdrant — always filter by run snapshotId (RULE-09 / single-SNAP).
  */
 
-const { embedText } = require('../runtime/ollamaEmbed');
+const { embedText } = require('../../llm/runtime/ollamaEmbed');
 const { createQdrantClient } = require('./qdrantClient');
 
 const SNIPPET_MAX = 200;

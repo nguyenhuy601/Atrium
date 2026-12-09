@@ -3,8 +3,8 @@
  * RULE-OWNER-01: does NOT write actors/domain/context Analysis sections.
  */
 
-const { buildEvidencePack } = require('./evidence');
-const { createEmptySrsProposal } = require('./srsProposalSchema');
+const { buildEvidencePack } = require('../provenance/evidence');
+const { createEmptySrsProposal } = require('../schema/srsProposalSchema');
 
 /**
  * @param {{ rawRecord?: object, snapshot?: object, actors?: object[], domain?: object, context?: object, evidenceRaw?: object }} input

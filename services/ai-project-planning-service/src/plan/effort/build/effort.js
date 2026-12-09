@@ -2,8 +2,8 @@
  * Ported from project-service/src/utils/aiAnalysis/aiAnalysisEffort.js.
  * Heuristic refinements: area multipliers, name/AC scope, capability complexity.
  */
-const { resolveAllowedProjectRoleKey } = require('./roleKey');
-const { applyContainerEffortRollup } = require('./wbsAgileNaming');
+const { resolveAllowedProjectRoleKey } = require('../../shared/roleKey');
+const { applyContainerEffortRollup } = require('../../wbs/propose/wbsAgileNaming');
 
 const MAX_EFFORT_HOURS = 80;
 const MIN_EFFORT_HOURS = 1;

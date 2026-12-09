@@ -2,7 +2,7 @@
  * RAG rerank + filter step — score sort, topK, RULE-C1 corpus id filter.
  */
 
-const { filterCitationsToCorpus } = require('./ragPipelineSchemas');
+const { filterCitationsToCorpus } = require('../assemble/ragPipelineSchemas');
 const { SNIPPET_MAX } = require('./retrieveStub');
 
 const DEFAULT_TOP_K = 5;

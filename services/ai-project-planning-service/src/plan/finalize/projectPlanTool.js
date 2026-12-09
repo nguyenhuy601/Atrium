@@ -1,13 +1,13 @@
-const { createEvidence } = require('../evidence/evidence');
+const { createEvidence } = require('../../context/evidence/evidence');
 const {
   runProjectPlanEngine,
   applyProjectPlanToContainer,
-} = require('../engines/projectPlan');
+} = require('./projectPlan');
 const {
   assembleHowToolContext,
   contextAllowsWork,
   scopeContainerTasksByContext,
-} = require('../semanticLayer/howToolContext');
+} = require('../../context/assemble/howToolContext');
 
 async function projectPlan(input = {}, context = {}) {
   const snapshotId = input.snapshotId || null;

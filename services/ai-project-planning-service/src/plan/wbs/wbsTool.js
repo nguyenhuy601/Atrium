@@ -1,12 +1,12 @@
-const { createEvidence } = require('../evidence/evidence');
+const { createEvidence } = require('../../context/evidence/evidence');
 const {
   runWbsEngineAsync,
   applyWbsToContainer,
   wbsDecompositionError,
   isWbsWaitingExternal,
-} = require('../engines/wbs');
-const { resolveWbsStoriesFromSot } = require('../engines/wbsStorySot');
-const { buildWbsSemanticFromStories } = require('../engines/wbsSemantic');
+} = require('./propose/wbs');
+const { resolveWbsStoriesFromSot } = require('./read-stories/wbsStorySot');
+const { buildWbsSemanticFromStories } = require('./prepare/wbsSemantic');
 
 /**
  * WbsTool — Story SoT (Gate1 approvedBacklogStructure / planning.backlog) + semantic.

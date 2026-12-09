@@ -3,8 +3,8 @@
  * Input: stories (+ epics for materialize) + semantic. No FR-unit invent / RAG CTX.
  */
 
-const { generateJson, isLlmEnabled } = require('../runtime/ollamaGenerate');
-const { cachedGenerateJson } = require('../artifacts/cachedGenerateJson');
+const { generateJson, isLlmEnabled } = require('../../../llm/runtime/ollamaGenerate');
+const { cachedGenerateJson } = require('../../../llm/cache/cachedGenerateJson');
 const {
   isHowWbsLlmFlagOn,
   resolveWbsLlmNumPredict,
@@ -13,7 +13,7 @@ const {
   resolveWbsLlmMaxRepair,
   planWbsCallSlices,
   resolveWbsPromptTokenBudget,
-} = require('../contracts/howWbsLlmContract');
+} = require('../contract/howWbsLlmContract');
 const {
   roleKeyForArea,
   resolveTaskDisplayName,
@@ -25,17 +25,17 @@ const {
   resolveAllowedProjectRoleKey,
   canonicalizeProjectRoleKey,
   roleEnumHintFromAllowList,
-} = require('./roleKey');
+} = require('../../shared/roleKey');
 const {
   assessInputReadiness,
   assessDecompositionQuality,
   formatRepairFeedback,
-} = require('./wbsDecompositionQuality');
+} = require('../accept/wbsDecompositionQuality');
 const {
   buildWbsChunkSemantic,
   trimChunkSemanticToBudget,
   estimateWbsPromptTokens,
-} = require('./buildWbsChunkSemantic');
+} = require('../prompt/buildWbsChunkSemantic');
 
 const AREA_ENUM = Object.freeze([
   'frontend',
@@ -1506,7 +1506,7 @@ async function proposeWbsTasksWithLlm(opts = {}) {
         const {
           normalizeDeriveLocale,
           languageInstruction: langFn,
-        } = require('../semantic/buildSemanticDeriveContext');
+        } = require('../../../requirements/shared/input/buildSemanticDeriveContext');
         const locale = normalizeDeriveLocale(
           semantic?.business?.locale || env.PHASE1_DERIVE_LOCALE
         );
@@ -1535,9 +1535,9 @@ async function proposeWbsTasksWithLlm(opts = {}) {
   const chunks = planWbsCallSlices(frUnits, env);
 
   const gen = typeof opts.generateJsonFn === 'function' ? opts.generateJsonFn : generateJson;
-  const { isWbsChunkOrchestratorEnabled } = require('../wbsChunk/wbsChunkContract');
+  const { isWbsChunkOrchestratorEnabled } = require('../chunk/wbsChunkContract');
   if (isWbsChunkOrchestratorEnabled(env)) {
-    const { runWbsChunkOrchestrator } = require('../wbsChunk/runWbsChunkOrchestrator');
+    const { runWbsChunkOrchestrator } = require('../chunk/runWbsChunkOrchestrator');
     return runWbsChunkOrchestrator({
       stories,
       epics,
@@ -1868,7 +1868,7 @@ async function proposeWbsTasksWithLlm(opts = {}) {
     leaves,
     frUnits,
   });
-  const { stampWbsCoverageMeta } = require('../validation/wbsCoverageGate');
+  const { stampWbsCoverageMeta } = require('../../../judgment/coverage/wbsCoverageGate');
   const coverageMeta = stampWbsCoverageMeta({
     uncoveredFrIds,
     uncoveredAcKeys,

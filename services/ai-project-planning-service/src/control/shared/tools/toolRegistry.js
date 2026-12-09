@@ -5,12 +5,12 @@
 const {
   getPlanningTool,
   listPlanningTools,
-} = require('../tools/planningToolCatalog');
+} = require('./planningToolCatalog');
 const {
   isHowSecPhaseOnly,
   isWhatSectionPhaseOnly,
   assertPhaseGraphOnly,
-} = require('../orchestration/phaseGraphOnly');
+} = require('./phaseGraphOnly');
 
 function getTool(toolName) {
   return getPlanningTool(toolName);

@@ -3,15 +3,15 @@
  * Legacy edges projected for Sequencing / Risk / Schedule (RULE-05).
  */
 
-const { runDependencyCandidateTool } = require('./dependencyCandidateEngine');
-const { buildDependencyContextPack } = require('./dependencyContextPack');
+const { runDependencyCandidateTool } = require('../prepare/dependencyCandidateEngine');
+const { buildDependencyContextPack } = require('../prepare/dependencyContextPack');
 const {
   dependenciesFromCandidates,
   normalizeDependencyAnalysisV2,
   SCHEMA_VERSION,
-} = require('./dependencySchemaV2');
+} = require('../schema/dependencySchemaV2');
 const { synthesizeDependencyWithLlm } = require('./dependencyLlm');
-const { buildDependencyEdgesFromSrs } = require('./dependencyFromSrs');
+const { buildDependencyEdgesFromSrs } = require('../prepare/dependencyFromSrs');
 
 function taskId(task, index = 0) {
   return String(task?.id || task?.taskId || `TASK-${index + 1}`).trim();

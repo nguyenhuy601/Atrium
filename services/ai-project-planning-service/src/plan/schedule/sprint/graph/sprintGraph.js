@@ -4,25 +4,25 @@
  */
 
 const { Annotation, StateGraph, START, END } = require('@langchain/langgraph');
-const { isLlmEnabled } = require('../../runtime/ollamaGenerate');
-const { buildSprintFacts } = require('./sprintFacts');
-const { proposeSprintAllocation } = require('./sprintPropose');
-const { finalizeSprintPlan } = require('./sprintAccept');
-const { expandSprintAssignment } = require('../../engines/expandSprintAssignment');
-const { validateSprintAllocation } = require('../../engines/validateSprintAllocation');
-const { packSprintRepairContext } = require('./packSprintRepairContext');
+const { isLlmEnabled } = require('../../../../llm/runtime/ollamaGenerate');
+const { buildSprintFacts } = require('../prepare/sprintFacts');
+const { proposeSprintAllocation } = require('../propose/sprintPropose');
+const { finalizeSprintPlan } = require('../accept/sprintAccept');
+const { expandSprintAssignment } = require('../accept/expandSprintAssignment');
+const { validateSprintAllocation } = require('../accept/validateSprintAllocation');
+const { packSprintRepairContext } = require('../prepare/packSprintRepairContext');
 const {
   defaultRetryBudget,
   beginApiCall,
   canCallApi,
   canValidationRepair,
   markValidationRepair,
-} = require('./sprintRetryBudget');
+} = require('../propose/sprintRetryBudget');
 const {
   EXECUTION_STATUS,
   GOAL_SOURCE,
   VALIDATION_STATUS,
-} = require('./sprintSchema');
+} = require('../schema/sprintSchema');
 
 function field() {
   return Annotation();
@@ -79,12 +79,12 @@ async function buildSprintSemantic({
   snapshot = null,
   snapshotId = null,
 } = {}) {
-  const { normalizeDeriveLocale } = require('../../semantic/buildSemanticDeriveContext');
+  const { normalizeDeriveLocale } = require('../../../../requirements/shared/input/buildSemanticDeriveContext');
   const {
     assembleHowToolContext,
     contextAllowsWork,
     missingSlotsFor,
-  } = require('../../semanticLayer/howToolContext');
+  } = require('../../../../context/assemble/howToolContext');
   const locale = normalizeDeriveLocale(
     pack?.aiAnalysis?.deriveLocale || pack?.locale || env.PHASE1_DERIVE_LOCALE
   );

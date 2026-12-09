@@ -2,8 +2,8 @@
  * Architecture Semantic Context — real SNAP/pack/upstream only (no mock).
  */
 
-const { clip, getMissingSemanticSlots } = require('./architectureSchema');
-const { compileContext } = require('../../dataPlane/compileContext');
+const { clip, getMissingSemanticSlots } = require('../schema/architectureSchema');
+const { compileContext } = require('../../../context/compile/compileContext');
 
 function frBriefFromPack(pack = {}, citedFrIds = null, container = null) {
   const cited = citedFrIds instanceof Set ? [...citedFrIds] : [];
@@ -110,7 +110,7 @@ function buildArchitectureSemantic({
 } = {}) {
   const {
     normalizeDeriveLocale,
-  } = require('../../semantic/buildSemanticDeriveContext');
+  } = require('../../../requirements/shared/input/buildSemanticDeriveContext');
   const locale = normalizeDeriveLocale(
     pack?.aiAnalysis?.deriveLocale || pack?.locale || env.PHASE1_DERIVE_LOCALE
   );

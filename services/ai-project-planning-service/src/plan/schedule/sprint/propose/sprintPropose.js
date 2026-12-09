@@ -3,10 +3,10 @@
  * Business goals and sprint goals are not authored here.
  */
 
-const { isLlmEnabled } = require('../../runtime/ollamaGenerate');
-const { invokeHowSemanticLlm } = require('../../engines/howSemanticLlm');
-const { LLM_SHAPE } = require('./sprintSchema');
-const { buildLlmSprintFacts } = require('./sprintFacts');
+const { isLlmEnabled } = require('../../../../llm/runtime/ollamaGenerate');
+const { invokeHowSemanticLlm } = require('../../../shared/howSemanticLlm');
+const { LLM_SHAPE } = require('../schema/sprintSchema');
+const { buildLlmSprintFacts } = require('../prepare/sprintFacts');
 
 const SYSTEM_RULES = [
   'Bạn phân bổ các task đã có vào các sprint đã có. Business goal, cửa sổ sprint và cửa sổ release đã tồn tại. Không viết lại business goal, không tạo sprint goal, không tạo task, sprint hay release mới.',
@@ -47,7 +47,7 @@ async function proposeSprintAllocation({
   if (!facts?.ok) return { ok: false, skipped: true, meta: { fallbackReason: 'semantic_incomplete' } };
   if (!isLlmEnabled(env)) return { ok: false, skipped: true, meta: { fallbackReason: 'LLM_off' } };
 
-  const { languageInstruction } = require('../../semantic/buildSemanticDeriveContext');
+  const { languageInstruction } = require('../../../../requirements/shared/input/buildSemanticDeriveContext');
   const system = [SYSTEM_RULES, languageInstruction(semantic.business?.locale || 'vi')].join(' ');
   const userParts = [
     `SEMANTIC=${JSON.stringify(slimSemanticForPrompt(semantic))}`,

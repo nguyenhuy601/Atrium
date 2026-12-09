@@ -3,7 +3,7 @@
  * Dual-writes activityLog rows when an activity bridge payload is provided.
  */
 
-const { PlanningRun } = require('./PlanningRun.model');
+const { PlanningRun } = require('../status/PlanningRun.model');
 const {
   EXECUTION_EVENTS_CAP,
   buildExecutionEvent,

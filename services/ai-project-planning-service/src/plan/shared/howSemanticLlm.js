@@ -4,10 +4,10 @@
  * LLM_PROVIDER=openai_compatible|dashscope (not Ollama /api/generate).
  */
 
-const { generateJson, isLlmEnabled, ollamaModel } = require('../runtime/ollamaGenerate');
-const { cachedGenerateJson } = require('../artifacts/cachedGenerateJson');
+const { generateJson, isLlmEnabled, ollamaModel } = require('../../llm/runtime/ollamaGenerate');
+const { cachedGenerateJson } = require('../../llm/cache/cachedGenerateJson');
 const { QWEN_PLUS_MAX_OUTPUT_TOKENS } = require('@enterprise/shared/llm/openaiCompatibleClient');
-const { clampOutputTokens } = require('../runtime/modelOutputBudget');
+const { clampOutputTokens } = require('../../llm/runtime/modelOutputBudget');
 
 const DEFAULT_TIMEOUT_MS = 180_000;
 const DEFAULT_NUM_PREDICT = QWEN_PLUS_MAX_OUTPUT_TOKENS;
@@ -76,7 +76,7 @@ function requirementBriefRow(row = {}, index = 0, kind = 'fr') {
 }
 
 function packBrief(pack = {}) {
-  const { compileContext } = require('../dataPlane/compileContext');
+  const { compileContext } = require('../../context/compile/compileContext');
   const compiled = compileContext({
     phase: 'HOW',
     profile: 'HOW_BACKLOG_MAP',

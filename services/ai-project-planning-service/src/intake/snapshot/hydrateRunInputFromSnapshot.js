@@ -4,7 +4,7 @@
  * Fast Start: redis-lg run-input cache + projection=what|how (RULE-FS-04/05).
  */
 
-const projectClient = require('../clients/project.client');
+const projectClient = require('../../http/clients/project.client');
 const {
   getRunInputCache,
   setRunInputCache,

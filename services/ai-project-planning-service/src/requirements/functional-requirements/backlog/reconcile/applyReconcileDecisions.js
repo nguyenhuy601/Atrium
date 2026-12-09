@@ -3,8 +3,8 @@
  * Skips NEEDS_REVIEW (caller must hold).
  */
 
-const { RECONCILE_DECISIONS } = require('./constants');
-const { mintEpicId, mintFeatureId, mintStoryId } = require('./backlogIdentity');
+const { RECONCILE_DECISIONS } = require('../build/constants');
+const { mintEpicId, mintFeatureId, mintStoryId } = require('../build/backlogIdentity');
 
 function applyReconcileDecisions(reconcileResult, opts = {}) {
   if (reconcileResult?.needsReview || reconcileResult?.canPublish === false) {

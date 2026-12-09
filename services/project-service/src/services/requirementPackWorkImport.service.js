@@ -64,7 +64,24 @@ async function importBlueprintFromPack(input) {
 }
 
 /**
+ * Same members:manage gate setUserProjectRoles applies per call — resolved once per seed.
+ */
+async function actorMayManageMembers({ actorId, projectId, boardId }) {
+  if (!actorId) return true;
+  const { isProjectRbacEnabled, hasPermission } = require('../utils/project/projectPermissionMatrix');
+  if (!isProjectRbacEnabled()) return true;
+  const { resolveUserProjectPermissions } = require('./projectAccess.service');
+  const resolved = await resolveUserProjectPermissions({
+    userId: actorId,
+    projectId,
+    boardId: boardId || null,
+  });
+  return hasPermission(resolved.permissions, 'members:manage');
+}
+
+/**
  * Best-effort: add assignees as project members with suggested role keys.
+ * @param {{ skipForecast?: boolean }} opts — caller recomputes forecast itself
  */
 async function seedProjectMembersFromAssignees({
   userId,
@@ -72,6 +89,7 @@ async function seedProjectMembersFromAssignees({
   boardId,
   pack,
   leafAssignments = [],
+  skipForecast = false,
 }) {
   const container = ensureAiAnalysisContainer(pack?.aiAnalysis);
   const roleByUser = new Map();
@@ -111,33 +129,60 @@ async function seedProjectMembersFromAssignees({
     }
   }
 
+  if (!roleByUser.size) return { membersSeeded: 0 };
+
+  const Project = require('../models/Project');
+  const project = await Project.findById(projectId).select('organizationId title').lean();
+  const orgId = project?.organizationId || null;
+
+  let mayManage = false;
+  try {
+    mayManage = await actorMayManageMembers({ actorId: userId, projectId, boardId });
+  } catch (err) {
+    logger.warn('[requirement] seed members permission resolve failed: %s', err.message);
+  }
+  if (!mayManage) {
+    logger.warn(
+      '[requirement] seed members skipped: actor=%s lacks members:manage (users=%d)',
+      String(userId),
+      roleByUser.size
+    );
+  }
+
   let added = 0;
-  for (const [uid, roles] of roleByUser.entries()) {
-    try {
-      await setUserProjectRoles({
-        projectId,
-        boardId,
-        userId: uid,
-        projectRoleKeys: [...roles],
-        addedBy: userId,
-        boardRole: 'editor',
-      });
-      added += 1;
-    } catch (err) {
-      logger.warn('[requirement] seed member user=%s failed: %s', uid, err.message);
+  if (mayManage) {
+    const knownContext =
+      boardId && orgId ? { projectId: String(projectId), organizationId: orgId, boardId } : null;
+    for (const [uid, roles] of roleByUser.entries()) {
+      try {
+        await setUserProjectRoles({
+          projectId,
+          boardId,
+          userId: uid,
+          projectRoleKeys: [...roles],
+          addedBy: userId,
+          boardRole: 'editor',
+          skipActorPermissionCheck: true,
+          knownContext,
+          knownProjectTitle: project?.title || null,
+        });
+        added += 1;
+      } catch (err) {
+        logger.warn('[requirement] seed member user=%s failed: %s', uid, err.message);
+      }
     }
   }
-  try {
-    const { recomputeForecastForUsers } = require('./forecastCapacity.service');
-    const Project = require('../models/Project');
-    const project = await Project.findById(projectId).select('organizationId').lean();
-    const orgId = project?.organizationId;
-    const userIds = [...roleByUser.keys()];
-    if (orgId && userIds.length) {
-      await recomputeForecastForUsers({ organizationId: orgId, userIds });
+
+  if (!skipForecast) {
+    try {
+      const { recomputeForecastForUsers } = require('./forecastCapacity.service');
+      const userIds = [...roleByUser.keys()];
+      if (orgId && userIds.length) {
+        await recomputeForecastForUsers({ organizationId: orgId, userIds });
+      }
+    } catch {
+      /* best-effort */
     }
-  } catch {
-    /* best-effort */
   }
   return { membersSeeded: added };
 }

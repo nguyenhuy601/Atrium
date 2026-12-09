@@ -5,7 +5,7 @@
 
 const { backlogProposeFromSources } = require('./backlogProposeFromSources');
 const { runBacklogStructurePipeline } = require('./runBacklogStructurePipeline');
-const { buildOperationKey, hashInput } = require('./proposalOperationStore');
+const { buildOperationKey, hashInput } = require('../reconcile/proposalOperationStore');
 
 /**
  * After mint, prefer catalog epic ids (multi-epic safe) over random EPIC-xxxxx.

@@ -3,8 +3,8 @@
  * Soft evidence: EXTRACTED + errors=0 can be reviewable even if some refs missing (warnings).
  */
 
-const { hasEvidenceOrDerivation } = require('./evidenceRefs');
-const { ANALYSIS_SECTION_KEYS } = require('./analysisSections');
+const { hasEvidenceOrDerivation } = require('../schema/evidenceRefs');
+const { ANALYSIS_SECTION_KEYS } = require('../schema/analysisSections');
 
 /**
  * @param {string} section

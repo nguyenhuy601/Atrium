@@ -5,7 +5,7 @@
 const {
   normalizeDeriveLocale,
   languageInstruction,
-} = require('../semantic/buildSemanticDeriveContext');
+} = require('../../../requirements/shared/input/buildSemanticDeriveContext');
 
 function clip(value, max) {
   const t = String(value ?? '').trim();
@@ -31,7 +31,7 @@ async function buildWbsSemanticFromStories(opts = {}) {
     slimLayer,
     contextAllowsWork,
     missingSlotsFor,
-  } = require('../semanticLayer/howToolContext');
+  } = require('../../../context/assemble/howToolContext');
   const locale = normalizeDeriveLocale(
     pack?.aiAnalysis?.deriveLocale || pack?.locale || env.PHASE1_DERIVE_LOCALE
   );

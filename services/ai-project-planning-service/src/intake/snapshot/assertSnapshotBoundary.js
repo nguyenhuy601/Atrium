@@ -3,7 +3,7 @@
  * Catalogs and RAG must not run on pack-only / CURRENT live payloads.
  */
 
-const { assertSnapshotBind } = require('./knowledgeSourceDeps');
+const { assertSnapshotBind } = require('../catalogs/knowledgeSourceDeps');
 
 /**
  * @param {{

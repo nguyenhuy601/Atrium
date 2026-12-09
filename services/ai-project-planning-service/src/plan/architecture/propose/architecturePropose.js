@@ -2,10 +2,10 @@
  * Architecture LLM Propose — must consume SEMANTIC first; no invent outside ALLOW.
  */
 
-const { isLlmEnabled } = require('../../runtime/ollamaGenerate');
-const { invokeHowSemanticLlm } = require('../../engines/howSemanticLlm');
-const { LAYERS, IMPACT_LEVELS } = require('./architectureSchema');
-const { factsPromptSlice } = require('./architectureFacts');
+const { isLlmEnabled } = require('../../../llm/runtime/ollamaGenerate');
+const { invokeHowSemanticLlm } = require('../../shared/howSemanticLlm');
+const { LAYERS, IMPACT_LEVELS } = require('../schema/architectureSchema');
+const { factsPromptSlice } = require('../prepare/architectureFacts');
 
 function buildArchitecturePrompt({ semantic, facts, languageInstruction = '' }) {
   const allow = facts?.allowLists || semantic?.allowLists || {};
@@ -93,7 +93,7 @@ async function proposeArchitectureWithLlm({
 
   let languageInstruction = '';
   try {
-    const { languageInstruction: langFn } = require('../../semantic/buildSemanticDeriveContext');
+    const { languageInstruction: langFn } = require('../../../requirements/shared/input/buildSemanticDeriveContext');
     languageInstruction = langFn(semantic.business?.locale || 'vi');
   } catch {
     languageInstruction = '';

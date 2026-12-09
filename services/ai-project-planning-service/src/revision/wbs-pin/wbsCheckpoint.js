@@ -9,7 +9,7 @@ const {
   appendArtifactRevision,
   getCurrentRevisionId,
   ORIGINS,
-} = require('./artifactRevision');
+} = require('../artifact/artifactRevision');
 
 function truthyEnv(raw) {
   const v = String(raw ?? '').trim().toLowerCase();
@@ -55,7 +55,7 @@ function stampWbsRevisionAfterTool(container, meta = {}) {
   const existingId = getCurrentRevisionId(container, 'wbs');
   const {
     hashRevisionContent,
-  } = require('./revisionIds');
+  } = require('../artifact/revisionIds');
   const hash = hashRevisionContent(content);
   const list = container?.planning?.revisions?.wbs;
   if (Array.isArray(list) && list.length) {

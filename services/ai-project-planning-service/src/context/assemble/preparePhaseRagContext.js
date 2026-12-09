@@ -3,19 +3,19 @@
  * Per-task retrieve happens via assembleTaskContext (required + supplement).
  */
 
-const { buildCorpusFromSnapshot } = require('./buildCorpusFromSnapshot');
+const { buildCorpusFromSnapshot } = require('../corpus/buildCorpusFromSnapshot');
 const { assembleContextPackageAsync } = require('./contextAssembly');
 const { getRagMode, requiresQdrant } = require('./ragPipelineSchemas');
-const { resolveScopeFromSnapshot, buildRetrieveCacheKey } = require('./scopeFilter');
-const { filterDocsForGenerate } = require('./provenanceFilters');
+const { resolveScopeFromSnapshot, buildRetrieveCacheKey } = require('../retrieve/scopeFilter');
+const { filterDocsForGenerate } = require('../retrieve/provenanceFilters');
 const { deriveCpQuality, assessEvidenceStatus } = require('./ragStatus');
 const {
   bindRequiredInputs,
   assembleRequiredWithCitations,
 } = require('./bindRequiredInputs');
 const { buildWhatRetrieveQuery } = require('./formatRetrievedContext');
-const { preGenerateContextCheck } = require('./preGenerateContextCheck');
-const { historyIntentForEngine } = require('./employeeHistoryIntent');
+const { preGenerateContextCheck } = require('../check/preGenerateContextCheck');
+const { historyIntentForEngine } = require('../retrieve/employeeHistoryIntent');
 const { classifyQueryIntent } = require('./ragPipelineSchemas');
 
 async function maybeIngest({
@@ -30,7 +30,7 @@ async function maybeIngest({
   if (!(mode === 'qdrant' || mode === 'hybrid') || !snapshotId) {
     return { skippedIngest: true };
   }
-  const { ingestSnapshotToQdrant } = require('./ingestSnapshotToQdrant');
+  const { ingestSnapshotToQdrant } = require('../corpus/ingestSnapshotToQdrant');
   return ingestSnapshotToQdrant({
     snapshot,
     snapshotId,
@@ -156,8 +156,8 @@ async function preparePhaseRagContext(input = {}) {
     };
   }
 
-  const { computeCorpusContentHash } = require('./corpusContentHash');
-  const { embedVersion } = require('../runtime/ollamaEmbed');
+  const { computeCorpusContentHash } = require('../corpus/corpusContentHash');
+  const { embedVersion } = require('../../llm/runtime/ollamaEmbed');
   const corpusContentHash = computeCorpusContentHash({
     snapshotId,
     embeddingVersion: embedVersion(env),
@@ -168,7 +168,7 @@ async function preparePhaseRagContext(input = {}) {
   const {
     getPhaseContextArtifact,
     putPhaseContextArtifact,
-  } = require('../knowledge/phaseContextArtifact');
+  } = require('./phaseContextArtifact');
   const cachedArt = await getPhaseContextArtifact({
     snapshotId,
     corpusHash: corpusContentHash,
@@ -513,10 +513,10 @@ async function assembleTaskContext(input = {}) {
  * Wave 2 — limited Agentic Retrieval loop using shared pipeline + stop policy.
  */
 async function runLimitedAgenticRetrieveLoop(input = {}) {
-  const { parseAgenticRetrieveDecision } = require('./agenticRetrieveDecision');
-  const { evaluateAgenticProgress } = require('./agenticProgress');
+  const { parseAgenticRetrieveDecision } = require('../retrieve/agenticRetrieveDecision');
+  const { evaluateAgenticProgress } = require('../retrieve/agenticProgress');
   const { assembleContextPackageAsync } = require('./contextAssembly');
-  const { filterDocsForGenerate } = require('./provenanceFilters');
+  const { filterDocsForGenerate } = require('../retrieve/provenanceFilters');
   const { assembleRequiredWithCitations } = require('./bindRequiredInputs');
   const { assessEvidenceStatus, deriveCpQuality } = require('./ragStatus');
 

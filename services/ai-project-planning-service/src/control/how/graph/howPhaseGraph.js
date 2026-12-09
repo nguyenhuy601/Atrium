@@ -13,16 +13,16 @@ const {
   Send,
 } = require('@langchain/langgraph');
 const { AIMessage } = require('@langchain/core/messages');
-const { nextLayer } = require('../agents/how/howSupervisor');
-const { runWithHowToolActivity } = require('./howActivityProgress');
-const { assembleContextPackageAsync } = require('../retrieval/contextAssembly');
-const { buildCorpusFromSnapshot } = require('../retrieval/buildCorpusFromSnapshot');
+const { nextLayer } = require('../supervisor/howSupervisor');
+const { runWithHowToolActivity } = require('../run/howActivityProgress');
+const { assembleContextPackageAsync } = require('../../../context/assemble/contextAssembly');
+const { buildCorpusFromSnapshot } = require('../../../context/corpus/buildCorpusFromSnapshot');
 const {
   appendList,
   appendMessages,
   stateForToolSend,
-} = require('./toolSelectNodes');
-const { deepMergePlanningContainers } = require('../tools/mergePlanningContainers');
+} = require('../../shared/select/toolSelectNodes');
+const { deepMergePlanningContainers } = require('../../../plan/shared/mergePlanningContainers');
 const {
   mergeCurrentToolName,
   mergeStopReason,
@@ -30,22 +30,22 @@ const {
 const {
   HOW_SEC_TOOL_NAMES,
   getHowSecToolSubgraph,
-} = require('./toolSubgraphAdapter');
+} = require('../../shared/tools/toolSubgraphAdapter');
 const {
   PLAIN_TOOLS_NODE,
   buildPlainToolsNode,
-} = require('./phasePlainToolNode');
-const { buildHowBacklogRetrieveQuery } = require('./howContextQueries');
+} = require('../../shared/tools/phasePlainToolNode');
+const { buildHowBacklogRetrieveQuery } = require('../../../context/assemble/howContextQueries');
 const { logHowCtx, buildCtxPromptFragment } = require('./howProposalNodes');
 const {
   resolveAgentBudget,
   evaluateStopCondition,
   STOP_REASONS,
-} = require('./agentBudget');
+} = require('../../parent/budget/agentBudget');
 const {
   buildFeasibilitySignal,
   signalToG13Candidate,
-} = require('../validation/buildFeasibilitySignal');
+} = require('../../../judgment/feasibility/buildFeasibilitySignal');
 const {
   scoreArtifactCompleteness,
   buildGapReport,
@@ -53,9 +53,9 @@ const {
   routeAfterCompleteness,
   STOP_INCOMPLETE,
   envMaxEnrich,
-} = require('./artifactCompleteness');
+} = require('../../../judgment/completeness/artifactCompleteness');
 
-const { preferRight } = require('./sharedPhaseChannels');
+const { preferRight } = require('../../parent/graph/sharedPhaseChannels');
 
 /** Bare LastValue breaks when parallel Send tool nodes echo the same channel. */
 function field() {
@@ -195,7 +195,7 @@ function buildHowEmit(state, { ready }) {
   const durationMs = Math.max(0, completedMs - startedMs);
   const startedAtIso = new Date(startedMs).toISOString();
   const completedAtIso = new Date(completedMs).toISOString();
-  const { joinRiskScopes } = require('./finalizePlanNode');
+  const { joinRiskScopes } = require('../../../plan/finalize/finalizePlanNode');
   const source =
     state.container && typeof state.container === 'object'
       ? joinRiskScopes(state.container)
@@ -277,7 +277,7 @@ function buildHowPhaseGraph(hooks = {}) {
       toolCallCount: Array.isArray(state.toolResults) ? state.toolResults.length : 0,
     });
     if (preStop.stop) {
-      const { ACTIVITY_KINDS, buildActivity } = require('../run/activityLog');
+      const { ACTIVITY_KINDS, buildActivity } = require('../../../run/progress/activityLog');
       await onProgress?.({
         node: 'prepareHowContext',
         phase: 'how',
@@ -292,7 +292,7 @@ function buildHowPhaseGraph(hooks = {}) {
       return { history: [`stop:${preStop.reason}`], stopReason: preStop.reason };
     }
 
-    const { ACTIVITY_KINDS, buildActivity, listRequirementIdsFromState } = require('../run/activityLog');
+    const { ACTIVITY_KINDS, buildActivity, listRequirementIdsFromState } = require('../../../run/progress/activityLog');
     await onProgress?.({
       node: 'prepareHowContext',
       phase: 'how',
@@ -307,7 +307,7 @@ function buildHowPhaseGraph(hooks = {}) {
         requirementIds: listRequirementIdsFromState(state),
       }),
     });
-    const { preparePhaseRagContext } = require('../retrieval/preparePhaseRagContext');
+    const { preparePhaseRagContext } = require('../../../context/assemble/preparePhaseRagContext');
     const query = buildHowBacklogRetrieveQuery(state.pack || {});
     const priorCp =
       state.contextPackage &&
@@ -342,7 +342,7 @@ function buildHowPhaseGraph(hooks = {}) {
   });
 
   graph.addNode('prepareLayer', async (state) => {
-    const { ACTIVITY_KINDS, buildActivity } = require('../run/activityLog');
+    const { ACTIVITY_KINDS, buildActivity } = require('../../../run/progress/activityLog');
     await onProgress?.({
       node: 'prepareLayer',
       phase: 'how',
@@ -358,7 +358,7 @@ function buildHowPhaseGraph(hooks = {}) {
   });
 
   graph.addNode('joinLayer', async (state) => {
-    const { ACTIVITY_KINDS, buildActivity } = require('../run/activityLog');
+    const { ACTIVITY_KINDS, buildActivity } = require('../../../run/progress/activityLog');
     await onProgress?.({
       node: 'joinLayer',
       phase: 'how',
@@ -379,7 +379,7 @@ function buildHowPhaseGraph(hooks = {}) {
   for (const toolName of HOW_SEC_TOOL_NAMES) {
     const secCompiled = getHowSecToolSubgraph(toolName);
     graph.addNode(toolName, async (state, config) => {
-      const { ACTIVITY_KINDS, buildActivity, listRequirementIdsFromState } = require('../run/activityLog');
+      const { ACTIVITY_KINDS, buildActivity, listRequirementIdsFromState } = require('../../../run/progress/activityLog');
       await onProgress?.({
         node: 'call_tool',
         phase: 'how',
@@ -430,8 +430,8 @@ function buildHowPhaseGraph(hooks = {}) {
       needsWbsConfirm,
       applyWbsConfirmResume,
       getCurrentRevisionId,
-    } = require('../planningRevision');
-    const { awaitInRunHitl, normalizeInRunKind } = require('./hitlInterrupt');
+    } = require('../../../revision/index');
+    const { awaitInRunHitl, normalizeInRunKind } = require('../../parent/hitl/hitlInterrupt');
 
     let next = { ...state };
     const hrEnvelope = state.humanResume;
@@ -511,13 +511,13 @@ function buildHowPhaseGraph(hooks = {}) {
   });
 
   graph.addNode('finalizePlan', async (state) => {
-    const { ACTIVITY_KINDS, buildActivity } = require('../run/activityLog');
+    const { ACTIVITY_KINDS, buildActivity } = require('../../../run/progress/activityLog');
     await onProgress?.({
       node: 'finalizePlan',
       phase: 'how',
       activity: buildActivity(ACTIVITY_KINDS.merge, {}),
     });
-    const { finalizePlanNode } = require('./finalizePlanNode');
+    const { finalizePlanNode } = require('../../../plan/finalize/finalizePlanNode');
     return finalizePlanNode(state);
   });
 
@@ -557,7 +557,7 @@ function buildHowPhaseGraph(hooks = {}) {
   }
 
   graph.addNode('assemble', async (state) => {
-    const { ACTIVITY_KINDS, buildActivity } = require('../run/activityLog');
+    const { ACTIVITY_KINDS, buildActivity } = require('../../../run/progress/activityLog');
     await onProgress?.({
       node: 'assemble',
       phase: 'how',
@@ -568,7 +568,7 @@ function buildHowPhaseGraph(hooks = {}) {
   });
 
   graph.addNode('scoreCompleteness', async (state) => {
-    const { ACTIVITY_KINDS, buildActivity } = require('../run/activityLog');
+    const { ACTIVITY_KINDS, buildActivity } = require('../../../run/progress/activityLog');
     const score = state.completeness || scoreArtifactCompleteness(state, 'how');
     await onProgress?.({
       node: 'scoreCompleteness',
@@ -579,7 +579,7 @@ function buildHowPhaseGraph(hooks = {}) {
   });
 
   graph.addNode('injectGap', async (state) => {
-    const { ACTIVITY_KINDS, buildActivity } = require('../run/activityLog');
+    const { ACTIVITY_KINDS, buildActivity } = require('../../../run/progress/activityLog');
     const score = state.completeness || scoreArtifactCompleteness(state, 'how');
     const gapReport = buildGapReport(score, state);
     const enrichLoop = (Number(state.enrichLoop) || 0) + 1;
@@ -602,7 +602,7 @@ function buildHowPhaseGraph(hooks = {}) {
   });
 
   graph.addNode('emitReady', async (state) => {
-    const { ACTIVITY_KINDS, buildActivity } = require('../run/activityLog');
+    const { ACTIVITY_KINDS, buildActivity } = require('../../../run/progress/activityLog');
     await onProgress?.({
       node: 'feasibility',
       phase: 'how',
@@ -624,7 +624,7 @@ function buildHowPhaseGraph(hooks = {}) {
   });
 
   graph.addNode('emitIncomplete', async (state) => {
-    const { ACTIVITY_KINDS, buildActivity } = require('../run/activityLog');
+    const { ACTIVITY_KINDS, buildActivity } = require('../../../run/progress/activityLog');
     await onProgress?.({
       node: 'feasibility',
       phase: 'how',
@@ -653,7 +653,7 @@ function buildHowPhaseGraph(hooks = {}) {
   graph.addConditionalEdges(
     'scoreCompleteness',
     (state) => {
-      const { isHowReadyForFinalize } = require('./computeEligibleHowTools');
+      const { isHowReadyForFinalize } = require('../select/computeEligibleHowTools');
       if (isHowReadyForFinalize(state) && state.completeness?.ready) {
         return 'finalizePlan';
       }

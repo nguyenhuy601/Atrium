@@ -1,7 +1,7 @@
 const { PlanningRun, RUN_STATUSES } = require('./PlanningRun.model');
-const { publishGatePreview } = require('../engines/frUnderstanding/pipelineProgress');
-const { toPublicActivityLog } = require('./activityLog');
-const { toPublicExecutionEvents } = require('./executionEvents');
+const { publishGatePreview } = require('../../requirements/functional-requirements/progress/pipelineProgress');
+const { toPublicActivityLog } = require('../progress/activityLog');
+const { toPublicExecutionEvents } = require('../progress/executionEvents');
 const {
   deriveComputeStatus,
   deriveCallbackStatus,

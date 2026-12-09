@@ -8,7 +8,7 @@ const {
   appendRequirementsArtifactRevision,
   getCurrentRequirementsRevisionId,
   ORIGINS,
-} = require('./artifactRevision');
+} = require('../artifact/artifactRevision');
 
 /**
  * @param {object} container
@@ -26,7 +26,7 @@ function getFrBaselineRevisionId(container) {
 function stampFrRevisionAfterTool(container, meta = {}) {
   const content = extractFrContent(container, meta.srsProposal || null);
   const existingId = getCurrentRequirementsRevisionId(container, 'fr');
-  const { hashRevisionContent } = require('./revisionIds');
+  const { hashRevisionContent } = require('../artifact/revisionIds');
   const hash = hashRevisionContent(content);
   const list = container?.requirements?.revisions?.fr;
   if (Array.isArray(list) && list.length) {

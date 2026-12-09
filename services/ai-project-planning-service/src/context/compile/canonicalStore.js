@@ -3,7 +3,7 @@
  * Full source text stays here. Model inferences are annotations, not content.
  */
 
-const { sha256 } = require('../semanticLayer/hash');
+const { sha256 } = require('./hash');
 
 function asArray(value) {
   if (Array.isArray(value)) return value;

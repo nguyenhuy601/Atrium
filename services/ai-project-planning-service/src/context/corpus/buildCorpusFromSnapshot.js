@@ -4,8 +4,8 @@
  * Index cap ≠ prompt budget — prefer keeping customer_raw / evidence when truncating.
  */
 
-const { withProvenanceDefaults, ORIGIN, APPROVAL } = require('./provenanceFilters');
-const { resolveScopeFromSnapshot } = require('./scopeFilter');
+const { withProvenanceDefaults, ORIGIN, APPROVAL } = require('../retrieve/provenanceFilters');
+const { resolveScopeFromSnapshot } = require('../retrieve/scopeFilter');
 
 /** Index corpus cap (not prompt budget). */
 const INDEX_CAP = 500;

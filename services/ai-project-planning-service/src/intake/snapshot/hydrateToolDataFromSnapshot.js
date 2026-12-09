@@ -7,7 +7,7 @@
  * - Booked hours: pickBookedHoursByUserDay (always merge when SNAP has map)
  */
 
-const { pickBookedHoursByUserDay } = require('./pickBookedHoursByUserDay');
+const { pickBookedHoursByUserDay } = require('../catalogs/pickBookedHoursByUserDay');
 
 /**
  * @param {object|null|undefined} toolData

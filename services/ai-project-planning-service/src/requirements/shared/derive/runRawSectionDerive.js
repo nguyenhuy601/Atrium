@@ -3,19 +3,19 @@
  * Same pipeline for every unlocked sec; input/output shaped per section (BG as reference).
  */
 
-const { getSemanticTask, TASK_POLICIES } = require('./semanticTaskRegistry');
+const { getSemanticTask, TASK_POLICIES } = require('../registry/semanticTaskRegistry');
 const { invokeSemanticRuntime } = require('./semanticRuntime');
-const { stampProposalItem, PRODUCERS } = require('./stampProvenance');
-const { buildRawDeriveInput, profileBgDeriveInput } = require('./buildRawDeriveInput');
-const { toDerivePromptPayload } = require('./buildSemanticDeriveContext');
+const { stampProposalItem, PRODUCERS } = require('../accept/stampProvenance');
+const { buildRawDeriveInput, profileBgDeriveInput } = require('../input/buildRawDeriveInput');
+const { toDerivePromptPayload } = require('../input/buildSemanticDeriveContext');
 const {
   shouldRawDeriveSection,
   isLlmDeriveSection,
   getActiveLlmDeriveSections,
   isCriticalRawDeriveSection,
   isCustomerRawIntakePack,
-} = require('./rawSectionDerivePolicy');
-const { isLlmEnabled } = require('../runtime/ollamaGenerate');
+} = require('../registry/rawSectionDerivePolicy');
+const { isLlmEnabled } = require('../../../llm/runtime/ollamaGenerate');
 const {
   SECTION_BY_ENGINE,
   RESULT_KEY_BY_ENGINE,
@@ -25,8 +25,8 @@ const {
   resolveSectionMaxTokens,
   resolveSectionTimeoutMs,
   resolveDeriveNumCtx,
-} = require('./sectionDeriveRegistry');
-const { applySectionDeriveQuality } = require('./sectionDeriveQuality');
+} = require('../registry/sectionDeriveRegistry');
+const { applySectionDeriveQuality } = require('../accept/sectionDeriveQuality');
 
 /** @deprecated use resolveSectionTimeoutMs('bg') — kept for tests */
 function resolveBgDeriveTimeoutMs(env = process.env) {
@@ -72,7 +72,7 @@ function coverageReasonFromLlmFailure(reason) {
  * Fail-soft BG from BRQ when LLM fails (quota/3B) — same rows as PHASE1_BG_BRQ_SEED path.
  */
 function tryBgBrqSeedFallback(pack, opts = {}) {
-  const { buildDeterministicBgGoalsFromBrq } = require('./buildBgDeriveInput');
+  const { buildDeterministicBgGoalsFromBrq } = require('../../business-goals/input/buildBgDeriveInput');
   const seeded = buildDeterministicBgGoalsFromBrq(pack, { snapshot: opts.snapshot });
   if (!seeded.items.length) return null;
   const items = seeded.items.map((row, i) => mapRowToItem('bg', row, i));
@@ -474,7 +474,7 @@ function prepareSectionDerive(opts = {}) {
 
   // Opt-in shortcut only (PHASE1_BG_BRQ_SEED=1). Default path is real LLM.
   if (engineId === 'bg' && isBgBrqSeedEnabled(env)) {
-    const { buildDeterministicBgGoalsFromBrq } = require('./buildBgDeriveInput');
+    const { buildDeterministicBgGoalsFromBrq } = require('../../business-goals/input/buildBgDeriveInput');
     const seeded = buildDeterministicBgGoalsFromBrq(pack, { snapshot: opts.snapshot });
     const minGoals = Number(env.PHASE1_BG_BRQ_SEED_MIN);
     const need = Number.isFinite(minGoals) && minGoals >= 1 ? Math.floor(minGoals) : 2;
@@ -799,7 +799,7 @@ function acceptSectionDerive(bundle, proposed) {
  * One section: LangGraph fact → propose (JSON only) → accept (ids/quality).
  */
 async function runRawSectionDerive(opts = {}) {
-  const { runWhatSectionGraph } = require('../whatSecs/sectionGraph');
+  const { runWhatSectionGraph } = require('../graph/sectionGraph');
   return runWhatSectionGraph(opts);
 }
 

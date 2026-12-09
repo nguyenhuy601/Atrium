@@ -36,7 +36,7 @@ const CANONICAL_ORDER = Object.freeze(
  * @returns {Set<string>}
  */
 function successfulHowTools(state) {
-  const { succeededValidatedTools } = require('./toolExecutionContract');
+  const { succeededValidatedTools } = require('../graph/toolExecutionContract');
   return succeededValidatedTools(state);
 }
 

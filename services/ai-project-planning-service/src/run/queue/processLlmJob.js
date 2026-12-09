@@ -8,7 +8,7 @@ const {
   completeLlmJob,
   failLlmJob,
 } = require('./llmJobStore');
-const { getHandler, handleEchoStub } = require('./handlers');
+const { getHandler, handleEchoStub } = require('./handlers/index');
 const { validateLlmResult } = require('./validateLlmResult');
 const { publishLlmJobDlq } = require('./llmJobPublisher');
 

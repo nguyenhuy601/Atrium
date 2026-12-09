@@ -15,7 +15,7 @@ async function handleWbsChunk(job, opts = {}) {
   }
 
   if (payload.workUnitId) {
-    const { processWbsChunk } = require('../../wbsChunk/processWbsChunk');
+    const { processWbsChunk } = require('../../../plan/wbs/chunk/processWbsChunk');
     const out = await processWbsChunk(payload.workUnitId, {
       env: opts.env || process.env,
       generateJsonFn: opts.generateJsonFn,
@@ -31,7 +31,7 @@ async function handleWbsChunk(job, opts = {}) {
   }
 
   if (payload.chunkInput) {
-    const { executeWbsChunk } = require('../../wbsChunk/executeWbsChunk');
+    const { executeWbsChunk } = require('../../../plan/wbs/chunk/executeWbsChunk');
     const out = await executeWbsChunk(payload.chunkInput, {
       env: opts.env || process.env,
       generateJsonFn: opts.generateJsonFn,

@@ -12,7 +12,7 @@ async function handleHowDependency(job, opts = {}) {
     });
   }
 
-  const { loadContextPackage } = require('../graph/persistContextPackage');
+  const { loadContextPackage } = require('../persistContextPackage');
   const ctx = loadContextPackage(job.contextRef, opts.env || process.env) || {};
   const system = payload.system || ctx.system;
   const user = payload.user || ctx.user;
@@ -25,7 +25,7 @@ async function handleHowDependency(job, opts = {}) {
     };
   }
 
-  const { invokeHowSemanticLlm } = require('../../engines/howSemanticLlm');
+  const { invokeHowSemanticLlm } = require('../../../plan/shared/howSemanticLlm');
   const llm = await invokeHowSemanticLlm({
     system,
     user,

@@ -4,24 +4,24 @@
  */
 
 const { SHAPE_VERSION } = require('./constants');
-const { acceptBacklogCandidates } = require('./acceptBacklogCandidates');
+const { acceptBacklogCandidates } = require('../accept/acceptBacklogCandidates');
 const {
   reconcileBacklogBaseline,
   applyIdentityReviewResolutions,
-} = require('./reconcileBacklogBaseline');
-const { applyReconcileDecisions } = require('./applyReconcileDecisions');
+} = require('../reconcile/reconcileBacklogBaseline');
+const { applyReconcileDecisions } = require('../reconcile/applyReconcileDecisions');
 const { resolveBacklogParents } = require('./resolveBacklogParents');
-const { acceptBacklogStructure } = require('./acceptBacklogStructure');
+const { acceptBacklogStructure } = require('../accept/acceptBacklogStructure');
 const {
   computeStructuralCoverage,
   mergeLlmCoverageProposals,
-} = require('./backlogCoverage');
+} = require('../accept/backlogCoverage');
 const {
   hashInput,
   beginOrReplay,
   commitOperation,
-} = require('./proposalOperationStore');
-const { assertDraftRevision, nextDraftRevision } = require('./draftRevision');
+} = require('../reconcile/proposalOperationStore');
+const { assertDraftRevision, nextDraftRevision } = require('../reconcile/draftRevision');
 
 /**
  * @param {object} opts

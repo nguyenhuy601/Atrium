@@ -2,7 +2,7 @@
  * Stamp origin/provenance on Proposal items (RULE-PROVENANCE-01).
  */
 
-const { normalizeProposalItem } = require('../srsProposal/contracts/proposalItem');
+const { normalizeProposalItem } = require('../../../proposal/schema/proposalItem');
 
 const PRODUCERS = Object.freeze({
   DETERMINISTIC: 'deterministic',

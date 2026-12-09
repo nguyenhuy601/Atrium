@@ -1,5 +1,5 @@
-const { getTool, listTools } = require('../registry/toolRegistry');
-const { generateJson, ollamaModel } = require('./ollamaGenerate');
+const { getTool, listTools } = require('../tools/toolRegistry');
+const { generateJson, ollamaModel } = require('../../../llm/runtime/ollamaGenerate');
 const { resolveChatMaxOutputTokens } = require('@enterprise/shared/llm/openaiCompatibleClient');
 
 /**
@@ -35,7 +35,7 @@ function selectModel(env = process.env, opts = {}) {
     const {
       isJevControlEnabled,
       evaluateJev2ModelRoute,
-    } = require('../orchestration/jevControl');
+    } = require('../../parent/budget/jevControl');
     if (isJevControlEnabled(env)) {
       jev2 = evaluateJev2ModelRoute({
         riskLevel: opts.riskLevel,
@@ -174,7 +174,7 @@ function runIntelligenceStub(input = {}) {
  */
 async function runIntelligence(input = {}) {
   const env = input.env || process.env;
-  const { isLlmEnabled, llmProvider } = require('./ollamaGenerate');
+  const { isLlmEnabled, llmProvider } = require('../../../llm/runtime/ollamaGenerate');
   if (!isLlmEnabled(env) || llmProvider(env) === 'mock' || input.forceStub) {
     return runIntelligenceStub(input);
   }

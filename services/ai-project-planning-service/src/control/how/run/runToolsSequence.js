@@ -3,7 +3,7 @@
  * Sequential runToolsSequence / runHowPhaseTools removed — HOW uses howPhaseGraph.
  */
 
-const { buildPlanningHints } = require('./buildPlanningHints');
+const { buildPlanningHints } = require('../../../plan/shared/buildPlanningHints');
 
 function emptyContainer() {
   return {
@@ -41,7 +41,7 @@ function buildToolContext({
     Array.isArray(toolData?.employees) ||
     Array.isArray(container?.resource?.employees);
   // RULE-SCH-01: calendarSnapshot only when real startDate or calendar object exists.
-  const { validateScheduleInputs } = require('./validateScheduleInputs');
+  const { validateScheduleInputs } = require('../../../plan/schedule/prepare/validateScheduleInputs');
   const scheduleGate =
     toolName === 'ScheduleTool'
       ? validateScheduleInputs({ pack, toolData, container })

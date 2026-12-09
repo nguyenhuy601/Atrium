@@ -4,8 +4,8 @@
  */
 
 const { DELIVERY_NODES } = require('./deliveryDag');
-const { verifyDomainResult } = require('../core/masterSupervisor');
-const { mapExecutionToAgentResult } = require('../core/agentResult');
+const { verifyDomainResult } = require('../supervisor/masterSupervisor');
+const { mapExecutionToAgentResult } = require('../supervisor/agentResult');
 
 function assessReleaseCriteria(input = {}) {
   const hasScope = Boolean(input.snapshotId || input.requirementContextRef);

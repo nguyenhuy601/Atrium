@@ -8,17 +8,17 @@ const { Command, isCommand } = require('@langchain/langgraph');
 const { tool } = require('@langchain/core/tools');
 const { AIMessage, ToolMessage, isBaseMessage } = require('@langchain/core/messages');
 const { z } = require('zod');
-const { CANONICAL_ORDER: HOW_CANONICAL } = require('./howToolDag');
-const { CANONICAL_ORDER: WHAT_CANONICAL } = require('./whatToolDag');
+const { CANONICAL_ORDER: HOW_CANONICAL } = require('../../how/select/howToolDag');
+const { CANONICAL_ORDER: WHAT_CANONICAL } = require('../../what/select/whatToolDag');
 const { HOW_SEC_TOOL_NAMES } = require('./toolSubgraphAdapter');
-const { WHAT_FR_TOOL, WHAT_SECTION_TOOLS } = require('../whatSecs/sectionCatalog');
+const { WHAT_FR_TOOL, WHAT_SECTION_TOOLS } = require('../../../requirements/shared/registry/sectionCatalog');
 const {
   lastAiMessage,
   executeHowToolCall,
   executeWhatToolCall,
-} = require('./toolSelectNodes');
-const { reduceToolExecutions } = require('./toolExecutionContract');
-const { appendList } = require('./howPhaseToolNodes');
+} = require('../select/toolSelectNodes');
+const { reduceToolExecutions } = require('../../how/graph/toolExecutionContract');
+const { appendList } = require('../../how/graph/howPhaseToolNodes');
 
 const PLAIN_TOOLS_NODE = 'plainTools';
 

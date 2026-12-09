@@ -5,7 +5,7 @@
  */
 
 const { assembleContext } = require('./assembleContext');
-const { reportHowToolActivity } = require('../orchestration/howActivityProgress');
+const { reportHowToolActivity } = require('../../control/how/run/howActivityProgress');
 
 const SLOT_BY_PURPOSE = Object.freeze({
   WBS_GENERATION: 'stories',
@@ -154,7 +154,7 @@ function storyRows(opts) {
 function buildCatalog(opts, scope) {
   const pack = opts.pack || {};
   const container = opts.container || {};
-  const { buildCanonicalStore } = require('../dataPlane/canonicalStore');
+  const { buildCanonicalStore } = require('../compile/canonicalStore');
   const store = buildCanonicalStore({
     pack,
     snapshot: opts.snapshot,

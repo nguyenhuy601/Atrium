@@ -3,12 +3,12 @@
  * Never invents pairs outside candidate list; may return empty deps + unresolvedQuestions.
  */
 
-const { isHowSemanticSectionLlmOn } = require('../config/howSemanticLlmFlags');
-const { invokeHowSemanticLlm, clip } = require('./howSemanticLlm');
+const { isHowSemanticSectionLlmOn } = require('../../shared/howSemanticLlmFlags');
+const { invokeHowSemanticLlm, clip } = require('../../shared/howSemanticLlm');
 const {
   normalizeDependencyAnalysisV2,
   pairKey,
-} = require('./dependencySchemaV2');
+} = require('../schema/dependencySchemaV2');
 
 const SYSTEM_PROMPT = [
   'You are a PM tech lead synthesizing task dependencies.',

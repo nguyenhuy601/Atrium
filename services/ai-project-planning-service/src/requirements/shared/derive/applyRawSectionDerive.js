@@ -4,11 +4,11 @@
  * Wave-1: Assumption derive removed; scope = extract-first then LLM if still empty.
  */
 
-const { applyProposalFragment } = require('../srsProposal/srsProposalReducer');
-const { getRegistryEntry } = require('../srsProposal/contracts/analysisEngineRegistry');
-const { isLegacySection } = require('../srsProposal/contracts/analysisSections');
+const { applyProposalFragment } = require('../../../proposal/reduce/srsProposalReducer');
+const { getRegistryEntry } = require('../../../proposal/schema/analysisEngineRegistry');
+const { isLegacySection } = require('../../../proposal/schema/analysisSections');
 const { runAllRawSectionDerives } = require('./runRawSectionDerive');
-const { buildActorsFromRaw, buildScopeFromRaw } = require('../srsProposal/engines/actorsFromRaw');
+const { buildActorsFromRaw, buildScopeFromRaw } = require('../../actors/derive/actorsFromRaw');
 const {
   shouldRawDeriveSection,
   isCustomerRawIntakePack,
@@ -18,8 +18,8 @@ const {
   DETERMINISTIC_RAW_SECTIONS,
   isLlmDeriveSectionLocked,
   isDeterministicRawSectionLocked,
-} = require('./rawSectionDerivePolicy');
-const { TASK_POLICIES } = require('./semanticTaskRegistry');
+} = require('../registry/rawSectionDerivePolicy');
+const { TASK_POLICIES } = require('../registry/semanticTaskRegistry');
 
 /**
  * Write one section derive result onto the proposal. Skips SHEET_PRESENT.

@@ -4,7 +4,7 @@
  * RULE-READY-NOT-BY-COUNT-01: not items.length alone.
  */
 
-const { ANALYSIS_SECTION_KEYS } = require('./contracts/analysisSections');
+const { ANALYSIS_SECTION_KEYS } = require('../schema/analysisSections');
 
 /**
  * @param {object} proposal

@@ -182,7 +182,7 @@ function resolveDependencyEvidence(container) {
     return 'analyzed_empty';
   }
   try {
-    const { assessDependencyResult } = require('../dependencies/dependencyValidation');
+    const { assessDependencyResult } = require('../../../dependency/accept/dependencyValidation');
     const assessed = assessDependencyResult(analysis);
     const conclusion = String(assessed?.assessment?.conclusion || assessed?.analysisStatus || '');
     if (

@@ -9,7 +9,7 @@ const {
   resolveMetric,
   isMetricEnforceEnabled,
   catalogMiss,
-} = require('../knowledge/catalogSchemas');
+} = require('../../intake/catalogs/catalogSchemas');
 
 let evidenceSeq = 0;
 

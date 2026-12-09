@@ -359,7 +359,7 @@ async function materializeGate2HowArtifacts({
 
   // Execution Control Wave 0 — sync DEPENDENCY edges onto Task.dependsOn
   try {
-    const { syncDependsOnFromEdges, snapshotBaselineOnPromote } = require('./executionControl.service');
+    const { syncDependsOnFromEdges, snapshotBaselinesBulk } = require('./executionControl.service');
     const edges = dependencyDrafts
       .map((d) => d.structured)
       .filter((s) => s && s.predecessorTaskId && s.successorTaskId);
@@ -372,20 +372,13 @@ async function materializeGate2HowArtifacts({
       isActive: true,
       blueprintTaskId: { $nin: [null, ''] },
     })
-      .select('_id startDate dueDate estimateHours assigneeId sprintId')
+      .select('_id startDate dueDate estimateHours assigneeId sprintId baselineVersion')
       .lean();
-    for (const t of promotedTasks) {
-      await snapshotBaselineOnPromote(t._id, {
-        source: 'gate2_promote',
-        startDate: t.startDate,
-        dueDate: t.dueDate,
-        estimateHours: t.estimateHours,
-        assigneeId: t.assigneeId,
-        sprintId: t.sprintId,
-        promotedAt: new Date(),
-      });
-    }
-    stats.baselinesSnapshotted = promotedTasks.length;
+    const snap = await snapshotBaselinesBulk(promotedTasks, {
+      source: 'gate2_promote',
+      promotedAt: new Date(),
+    });
+    stats.baselinesSnapshotted = snap.snapshotted;
   } catch (err) {
     stats.warnings.push({
       type: 'execution_control_sync_fail',

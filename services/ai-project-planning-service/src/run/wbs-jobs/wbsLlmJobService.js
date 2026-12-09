@@ -7,7 +7,7 @@ const {
   isWbsLlmJobMemoryStore,
   resolveWbsLlmJobTimeoutMs,
   resolveWbsLlmJobPollMs,
-} = require('../contracts/howWbsLlmQueueContract');
+} = require('../../plan/wbs/contract/howWbsLlmQueueContract');
 
 /** @type {Map<string, object>} */
 const memoryJobs = new Map();

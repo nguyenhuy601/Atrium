@@ -2,7 +2,7 @@
  * Validate LLM candidates (temp refs) + sources BEFORE reconcile.
  */
 
-const { CLASSIFICATION_TYPES } = require('./constants');
+const { CLASSIFICATION_TYPES } = require('../build/constants');
 
 function asIdList(raw) {
   if (!Array.isArray(raw)) return [];

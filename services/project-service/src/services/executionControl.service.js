@@ -97,38 +97,58 @@ async function confirmTaskRemaining(taskId, { remainingHours, userId, organizati
   return task;
 }
 
-async function syncDependsOnFromEdges({ projectId, organizationId, edges = [] }) {
-  let updated = 0;
-  for (const e of edges) {
-    const pred = e.predecessorTaskId || e.predecessorId;
-    const succ = e.successorTaskId || e.successorId;
+/**
+ * Group edges by successor: one $pull (same predecessors) then one $push per task.
+ * Duplicate pred→succ edges keep the last one, matching the former per-edge pull+push.
+ */
+function buildDependsOnBulkOps({ projectId, organizationId, edges = [] }) {
+  const bySuccessor = new Map();
+  for (const e of edges || []) {
+    const pred = e?.predecessorTaskId || e?.predecessorId;
+    const succ = e?.successorTaskId || e?.successorId;
     if (!pred || !succ) continue;
     const type = String(e.depType || e.type || 'FS').toUpperCase();
-    const lagHours = Number(e.lagHours) || 0;
-    const res = await Task.updateOne(
-      { _id: succ, projectId, organizationId, isActive: true },
-      {
-        $pull: { dependsOn: { predecessorId: pred } },
-      }
-    );
-    await Task.updateOne(
-      { _id: succ, projectId, organizationId, isActive: true },
-      {
-        $push: {
-          dependsOn: {
-            predecessorId: pred,
-            type: ['FS', 'SS', 'FF', 'SF'].includes(type) ? type : 'FS',
-            lagHours,
-            sourceVersion: String(e.sourceVersion || e.externalKey || ''),
-            source: 'gate2_artifact',
-          },
-        },
-        $inc: { entityVersion: 1 },
-      }
-    );
-    if (res.matchedCount || res.n) updated += 1;
+    const key = String(succ);
+    if (!bySuccessor.has(key)) bySuccessor.set(key, { succ, preds: new Map() });
+    bySuccessor.get(key).preds.set(String(pred), {
+      predecessorId: pred,
+      type: ['FS', 'SS', 'FF', 'SF'].includes(type) ? type : 'FS',
+      lagHours: Number(e.lagHours) || 0,
+      sourceVersion: String(e.sourceVersion || e.externalKey || ''),
+      source: 'gate2_artifact',
+    });
   }
-  return { updated };
+
+  const pullOps = [];
+  const pushOps = [];
+  for (const { succ, preds } of bySuccessor.values()) {
+    const filter = { _id: succ, projectId, organizationId, isActive: true };
+    const entries = [...preds.values()];
+    pullOps.push({
+      updateOne: {
+        filter,
+        update: {
+          $pull: { dependsOn: { predecessorId: { $in: entries.map((d) => d.predecessorId) } } },
+        },
+      },
+    });
+    pushOps.push({
+      updateOne: {
+        filter,
+        update: { $push: { dependsOn: { $each: entries } }, $inc: { entityVersion: 1 } },
+      },
+    });
+  }
+  return { pullOps, pushOps };
+}
+
+/** @returns {Promise<{ updated: number }>} updated = successor tasks matched */
+async function syncDependsOnFromEdges({ projectId, organizationId, edges = [] }) {
+  const { pullOps, pushOps } = buildDependsOnBulkOps({ projectId, organizationId, edges });
+  if (!pullOps.length) return { updated: 0 };
+  const pulled = await Task.bulkWrite(pullOps, { ordered: false });
+  await Task.bulkWrite(pushOps, { ordered: false });
+  return { updated: Number(pulled.matchedCount) || 0 };
 }
 
 async function snapshotBaselineOnPromote(taskId, snap) {
@@ -136,6 +156,37 @@ async function snapshotBaselineOnPromote(taskId, snap) {
   if (!task) return null;
   const patch = applyBaselineSnapshot(task, snap);
   return Task.findByIdAndUpdate(taskId, { $set: patch }, { new: true }).lean();
+}
+
+/**
+ * @param {Array<object>} tasks — lean rows incl. baselineVersion + plan fields
+ * @param {object} snapCommon — source / promotedAt / planningBaselineId …
+ */
+function buildBaselineBulkOps(tasks = [], snapCommon = {}) {
+  return (tasks || [])
+    .filter((t) => t?._id)
+    .map((t) => ({
+      updateOne: {
+        filter: { _id: t._id },
+        update: {
+          $set: applyBaselineSnapshot(t, {
+            ...snapCommon,
+            startDate: t.startDate,
+            dueDate: t.dueDate,
+            estimateHours: t.estimateHours,
+            assigneeId: t.assigneeId,
+            sprintId: t.sprintId,
+          }),
+        },
+      },
+    }));
+}
+
+async function snapshotBaselinesBulk(tasks = [], snapCommon = {}) {
+  const ops = buildBaselineBulkOps(tasks, snapCommon);
+  if (!ops.length) return { snapshotted: 0 };
+  await Task.bulkWrite(ops, { ordered: false });
+  return { snapshotted: ops.length };
 }
 
 async function openOrRefreshIssue({
@@ -854,7 +905,10 @@ async function migrateProjectBaselines(projectId, { trustedByTaskId = {} } = {})
 module.exports = {
   confirmTaskRemaining,
   syncDependsOnFromEdges,
+  buildDependsOnBulkOps,
   snapshotBaselineOnPromote,
+  snapshotBaselinesBulk,
+  buildBaselineBulkOps,
   openOrRefreshIssue,
   scanTask,
   createIncident,

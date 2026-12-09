@@ -1,11 +1,11 @@
 /**
  * Ported from project-service/src/utils/aiAnalysis/aiAnalysisScheduleCapacity.js.
  */
-const { assignPlanningLeaves } = require('./assignment');
-const { rollupContainerDatesIntoTaskDates } = require('./wbsContainerDateRollup');
-const { buildTaskGraph } = require('./sequencingCpm');
+const { assignPlanningLeaves } = require('../assign/assignment');
+const { rollupContainerDatesIntoTaskDates } = require('../dates/wbsContainerDateRollup');
+const { buildTaskGraph } = require('../critical-path/sequencingCpm');
 const { levelScheduleAroundCriticalPath } = require('./scheduleFloatLeveling');
-const { buildSchedulePlan } = require('./sprintReleasePlan');
+const { buildSchedulePlan } = require('../../release/windows/sprintReleasePlan');
 
 const DAILY_CAP_HOURS = 8;
 /** Place at least one working day when leaf effort is missing/0 so Gate2 Lịch is not empty. */
@@ -434,7 +434,7 @@ function runScheduleCapacity(container, options = {}) {
     (!theoreticalCpm || !Array.isArray(theoreticalCpm.nodes || theoreticalCpm.tasks))
   ) {
     try {
-      const { runSequencingCpm } = require('./sequencingCpm');
+      const { runSequencingCpm } = require('../critical-path/sequencingCpm');
       const seq = runSequencingCpm(container);
       theoreticalCpm = seq.status === 'READY' ? seq.theoreticalCpm : null;
     } catch {

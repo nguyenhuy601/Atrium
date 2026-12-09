@@ -38,7 +38,7 @@ async function resolveChunkCheckpointer(opts = {}) {
   const {
     getLangGraphCheckpointer,
     unwrapCheckpointer,
-  } = require('../orchestration/langGraphCheckpointer');
+  } = require('../../../control/parent/checkpointer/langGraphCheckpointer');
   const fromOpts = unwrapCheckpointer(opts.checkpointer);
   if (fromOpts) return fromOpts;
   const env = opts.env || process.env;

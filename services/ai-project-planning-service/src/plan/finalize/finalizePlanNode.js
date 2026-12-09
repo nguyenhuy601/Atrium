@@ -5,9 +5,9 @@
 const {
   runProjectPlanEngine,
   applyProjectPlanToContainer,
-} = require('../engines/projectPlan');
-const { succeededValidatedTools, latestExecutionByTool } = require('./toolExecutionContract');
-const { isHowReadyForFinalize } = require('./computeEligibleHowTools');
+} = require('./projectPlan');
+const { succeededValidatedTools, latestExecutionByTool } = require('../../control/how/graph/toolExecutionContract');
+const { isHowReadyForFinalize } = require('../../control/how/select/computeEligibleHowTools');
 
 function sectionRef(toolName, executions) {
   const row = latestExecutionByTool(executions).get(toolName);
@@ -90,7 +90,7 @@ function finalizePlanNode(state) {
     },
     generatedAt: new Date().toISOString(),
   };
-  const { enrichPlanManifestWithRevisions } = require('../planningRevision/planManifest');
+  const { enrichPlanManifestWithRevisions } = require('../../revision/manifest/planManifest');
   const validationRunId =
     state.feasibility?.runId ||
     state.feasibilitySignal?.runId ||

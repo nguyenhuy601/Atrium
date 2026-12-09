@@ -53,8 +53,8 @@ async function loadPhaseSubgraphSharedState(opts = {}) {
 }
 
 function mergeSharedPreferRight(base, overlay) {
-  const { mergeSrsProposalPatches } = require('./whatPhaseToolNodes');
-  const { deepMergePlanningContainers } = require('../tools/mergePlanningContainers');
+  const { mergeSrsProposalPatches } = require('../../what/graph/whatPhaseToolNodes');
+  const { deepMergePlanningContainers } = require('../../../plan/shared/mergePlanningContainers');
   const out = { ...(base && typeof base === 'object' ? base : {}) };
   const src = overlay && typeof overlay === 'object' ? overlay : {};
   for (const key of SHARED_PHASE_KEYS) {

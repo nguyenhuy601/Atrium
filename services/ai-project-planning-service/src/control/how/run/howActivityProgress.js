@@ -20,7 +20,7 @@ async function reportHowToolActivity(node) {
   const tools = Array.isArray(ctx.tools) && ctx.tools.length ? ctx.tools : tool ? [tool] : [];
   const activityNode = node === 'context' && tool ? `context:${tool}` : node;
   try {
-    const { ACTIVITY_KINDS, buildActivity } = require('../run/activityLog');
+    const { ACTIVITY_KINDS, buildActivity } = require('../../../run/progress/activityLog');
     await ctx.onProgress({
       node: activityNode,
       phase: ctx.phase || 'how',
@@ -59,7 +59,7 @@ async function runWithActivityHeartbeat(onProgress, base, fn, opts = {}) {
         : [];
   const agents = tools.length ? tools : tool ? [tool] : [];
   const started = Date.now();
-  const { ACTIVITY_KINDS, buildActivity } = require('../run/activityLog');
+  const { ACTIVITY_KINDS, buildActivity } = require('../../../run/progress/activityLog');
 
   const emitWatch = async () => {
     const elapsedSec = Math.max(1, Math.round((Date.now() - started) / 1000));

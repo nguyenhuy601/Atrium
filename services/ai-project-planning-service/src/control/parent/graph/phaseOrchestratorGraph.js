@@ -4,10 +4,10 @@
  */
 
 const { Annotation, StateGraph, START, END } = require('@langchain/langgraph');
-const { buildWhatPhaseGraph } = require('./whatPhaseGraph');
-const { buildHowPhaseGraph } = require('./howPhaseGraph');
-const { routeDomain, verifyDomainResult } = require('../agents/core/masterSupervisor');
-const { runDelivery } = require('../agents/delivery/deliverySupervisor');
+const { buildWhatPhaseGraph } = require('../../what/graph/whatPhaseGraph');
+const { buildHowPhaseGraph } = require('../../how/graph/howPhaseGraph');
+const { routeDomain, verifyDomainResult } = require('../supervisor/masterSupervisor');
+const { runDelivery } = require('../delivery/deliverySupervisor');
 const {
   buildSharedPhaseAnnotations,
   spreadInputToShared,

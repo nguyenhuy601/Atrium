@@ -3,7 +3,7 @@
  * Key: vh:run-input:{orgId}:{snapshotId}:{packContentHash}:{projection}
  */
 
-const { runOnArtifactRedis } = require('../artifacts/artifactRedis');
+const { runOnArtifactRedis } = require('../../llm/cache/artifactRedis');
 
 const DEFAULT_TTL_SEC = 30 * 60; // 30m
 

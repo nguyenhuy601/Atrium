@@ -1,9 +1,9 @@
-const { createEvidence } = require('../evidence/evidence');
+const { createEvidence } = require('../../../context/evidence/evidence');
 const {
   runBacklogMapEngine,
   applyBacklogToContainer,
-} = require('../engines/backlogMap');
-const { assembleHowToolContext, contextAllowsWork } = require('../semanticLayer/howToolContext');
+} = require('./backlogMap');
+const { assembleHowToolContext, contextAllowsWork } = require('../../../context/assemble/howToolContext');
 
 async function backlogMap(input = {}, context = {}) {
   const snapshotId = input.snapshotId || null;

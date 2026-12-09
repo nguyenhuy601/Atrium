@@ -9,7 +9,7 @@ const {
   prepareSectionDerive,
   proposeSectionJson,
   acceptSectionDerive,
-} = require('../semantic/runRawSectionDerive');
+} = require('../derive/runRawSectionDerive');
 
 function field() {
   return Annotation();

@@ -4,7 +4,7 @@
  * A cached vector is not the same as an indexed snapshot: callers still upsert into the target snapshot.
  */
 
-const { runOnArtifactRedis, artifactRedisUrl } = require('../artifacts/artifactRedis');
+const { runOnArtifactRedis, artifactRedisUrl } = require('../../llm/cache/artifactRedis');
 
 const MANIFEST_PREFIX = 'vh:ai-plan:g7:manifest:';
 const LOCK_PREFIX = 'vh:ai-plan:g7:lock:';

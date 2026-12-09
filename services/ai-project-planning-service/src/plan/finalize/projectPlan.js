@@ -4,8 +4,8 @@
  * Step 8: quality/deploy counts — Quality Gate ≠ Testing Plan artifact.
  */
 
-const { isQualityPlanStructurallyOk } = require('./qualityPlan');
-const { isDeployPlanStructurallyOk } = require('./deployPlan');
+const { isQualityPlanStructurallyOk } = require('../quality/build/qualityPlan');
+const { isDeployPlanStructurallyOk } = require('../deploy/build/deployPlan');
 
 function toDateKey(value) {
   if (value == null || value === '') return null;

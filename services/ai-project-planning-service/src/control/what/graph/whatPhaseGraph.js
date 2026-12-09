@@ -15,10 +15,10 @@ const {
   resolveAgentBudget,
   evaluateStopCondition,
   STOP_REASONS,
-} = require('./agentBudget');
-const { buildFeasibilitySignal } = require('../validation/buildFeasibilitySignal');
-const { checkFeasibility } = require('../validation/feasibility');
-const { buildCorpusFromSnapshot } = require('../retrieval/buildCorpusFromSnapshot');
+} = require('../../parent/budget/agentBudget');
+const { buildFeasibilitySignal } = require('../../../judgment/feasibility/buildFeasibilitySignal');
+const { checkFeasibility } = require('../../../judgment/feasibility/feasibility');
+const { buildCorpusFromSnapshot } = require('../../../context/corpus/buildCorpusFromSnapshot');
 const {
   appendList,
   appendMessages,
@@ -26,9 +26,9 @@ const {
   routeAfterSelectTools,
   lastAiMessage,
   stateForToolSend,
-} = require('./toolSelectNodes');
-const { nextLayer: nextWhatLayer } = require('../agents/what/whatSupervisor');
-const { deepMergePlanningContainers } = require('../tools/mergePlanningContainers');
+} = require('../../shared/select/toolSelectNodes');
+const { nextLayer: nextWhatLayer } = require('../supervisor/whatSupervisor');
+const { deepMergePlanningContainers } = require('../../../plan/shared/mergePlanningContainers');
 const {
   mergeSrsProposalPatches,
   mergeEngineResultsById,
@@ -37,15 +37,15 @@ const {
   mergeStopReason,
 } = require('./whatPhaseToolNodes');
 const { runMetaGateNode } = require('./analysisEngineNodes');
-const { WHAT_SECTION_TOOLS, WHAT_FR_TOOL } = require('../whatSecs/sectionCatalog');
-const { CANONICAL_ORDER: WHAT_CANONICAL_ORDER } = require('./whatToolDag');
-const { buildWhatSectionToolSubgraph } = require('./toolSubgraphAdapter');
+const { WHAT_SECTION_TOOLS, WHAT_FR_TOOL } = require('../../../requirements/shared/registry/sectionCatalog');
+const { CANONICAL_ORDER: WHAT_CANONICAL_ORDER } = require('../select/whatToolDag');
+const { buildWhatSectionToolSubgraph } = require('../../shared/tools/toolSubgraphAdapter');
 const {
   PLAIN_TOOLS_NODE,
   listPlainToolNames,
   buildPlainToolsNode,
   toolCallsFromMessage,
-} = require('./phasePlainToolNode');
+} = require('../../shared/tools/phasePlainToolNode');
 const {
   scoreArtifactCompleteness,
   buildGapReport,
@@ -53,9 +53,9 @@ const {
   routeAfterCompleteness,
   STOP_INCOMPLETE,
   envMaxEnrich,
-} = require('./artifactCompleteness');
+} = require('../../../judgment/completeness/artifactCompleteness');
 
-const { preferRight } = require('./sharedPhaseChannels');
+const { preferRight } = require('../../parent/graph/sharedPhaseChannels');
 
 /** Bare LastValue breaks when parallel Send tool nodes echo the same channel. */
 function field() {
@@ -87,7 +87,7 @@ const WhatPhaseState = Annotation.Root({
   // or parallel Send merges are dropped (ADAPTER_RESULT_LOST / re-pick loops).
   toolExecutions: Annotation({
     reducer: (left, right) => {
-      const { reduceToolExecutions } = require('./toolExecutionContract');
+      const { reduceToolExecutions } = require('../../how/graph/toolExecutionContract');
       return reduceToolExecutions(left, right);
     },
     default: () => [],
@@ -176,7 +176,7 @@ async function persistNode(state, currentNode, onCheckpoint, extra = {}) {
 
 function buildEmitPayload(state, { ready }) {
   const { whatToolFailure } = require('./whatPhaseToolNodes');
-  const { STOP_TOOL_FAILED, hasPhaseHardToolStop } = require('./howPhaseToolNodes');
+  const { STOP_TOOL_FAILED, hasPhaseHardToolStop } = require('../../how/graph/howPhaseToolNodes');
   const feasibilitySignal = buildFeasibilitySignal({
     toolResults: state.toolResults,
     container: state.container,
@@ -258,10 +258,10 @@ function buildEmitPayload(state, { ready }) {
   if (!proposalFragment && state.frUnderstanding) {
     const {
       buildFunctionalRequirementProposal,
-    } = require('../requirementAnalysis/functionalRequirements/buildFunctionalRequirementProposal');
+    } = require('../../../requirements/functional-requirements/proposal/buildFunctionalRequirementProposal');
     const {
       validateFunctionalRequirements,
-    } = require('../requirementAnalysis/functionalRequirements/validateFunctionalRequirements');
+    } = require('../../../requirements/functional-requirements/proposal/validateFunctionalRequirements');
     const { synthesis: _s, ...sem } = state.frUnderstanding;
     const validated = validateFunctionalRequirements({ frUnderstanding: sem });
     proposalFragment = buildFunctionalRequirementProposal({
@@ -311,7 +311,7 @@ function buildWhatPhaseGraph(hooks = {}) {
       createWhatTiming,
       markStage,
       startSpan,
-    } = require('./whatTiming');
+    } = require('../run/whatTiming');
     let whatTiming =
       state.whatTiming && typeof state.whatTiming === 'object'
         ? state.whatTiming
@@ -337,7 +337,7 @@ function buildWhatPhaseGraph(hooks = {}) {
       };
     }
 
-    const { ACTIVITY_KINDS, buildActivity, listRequirementIdsFromState } = require('../run/activityLog');
+    const { ACTIVITY_KINDS, buildActivity, listRequirementIdsFromState } = require('../../../run/progress/activityLog');
     await onProgress?.({
       step: 1,
       substep: 'prepare',
@@ -366,7 +366,7 @@ function buildWhatPhaseGraph(hooks = {}) {
 
     // RULE-LG-FR: prefix runs only inside frUnderstanding subgraph — prepare = snapshot/corpus.
     // SoT FR list is often canonicalRaw (Customer Raw), not top-level functionalRequirements[].
-    const { listFrs } = require('../tools/requirementAnalysis');
+    const { listFrs } = require('../../../requirements/analysis/requirementAnalysisTool');
     let snapshot = snapshotPayload;
     let frRows = [];
     try {
@@ -387,7 +387,7 @@ function buildWhatPhaseGraph(hooks = {}) {
         frRows.length
       );
     }
-    const { preparePhaseRagContext } = require('../retrieval/preparePhaseRagContext');
+    const { preparePhaseRagContext } = require('../../../context/assemble/preparePhaseRagContext');
     const priorCp =
       (state.frOpts &&
         state.frOpts.reuseContextPackage &&
@@ -408,8 +408,8 @@ function buildWhatPhaseGraph(hooks = {}) {
     const corpus = prepared.corpus;
     const contextPackage = prepared.contextPackage;
     const frCount = Array.isArray(frRows) ? frRows.length : 0;
-    const { buildCtxPromptFragment } = require('./howProposalNodes');
-    const { logWhatCtx } = require('./whatTiming');
+    const { buildCtxPromptFragment } = require('../../how/graph/howProposalNodes');
+    const { logWhatCtx } = require('../run/whatTiming');
     const { itemCount } = buildCtxPromptFragment(contextPackage);
     logWhatCtx('prepareWhat:what_prepare', contextPackage, itemCount);
     whatTiming = markStage(whatTiming, 'prepareWhat', {
@@ -435,7 +435,7 @@ function buildWhatPhaseGraph(hooks = {}) {
   });
 
   graph.addNode('prepareLayer', async (state) => {
-    const { ACTIVITY_KINDS, buildActivity } = require('../run/activityLog');
+    const { ACTIVITY_KINDS, buildActivity } = require('../../../run/progress/activityLog');
     await onProgress?.({
       node: 'prepareLayer',
       phase: 'what',
@@ -448,7 +448,7 @@ function buildWhatPhaseGraph(hooks = {}) {
   });
 
   graph.addNode('joinLayer', async (state) => {
-    const { ACTIVITY_KINDS, buildActivity } = require('../run/activityLog');
+    const { ACTIVITY_KINDS, buildActivity } = require('../../../run/progress/activityLog');
     await onProgress?.({
       node: 'joinLayer',
       phase: 'what',
@@ -526,7 +526,7 @@ function buildWhatPhaseGraph(hooks = {}) {
    * (same class as other section tools — no human FR confirm gate).
    */
   graph.addNode('frCheckpoint', async (state) => {
-    const { ACTIVITY_KINDS, buildActivity } = require('../run/activityLog');
+    const { ACTIVITY_KINDS, buildActivity } = require('../../../run/progress/activityLog');
     await onProgress?.({
       node: 'frCheckpoint',
       phase: 'what',
@@ -538,7 +538,7 @@ function buildWhatPhaseGraph(hooks = {}) {
       stampFrRevisionAfterTool,
       pinFrBaseline,
       getCurrentRequirementsRevisionId,
-    } = require('../planningRevision');
+    } = require('../../../revision/index');
 
     const stamped = stampFrRevisionAfterTool(state.container || {}, {
       runId: state.runId || null,
@@ -592,7 +592,7 @@ function buildWhatPhaseGraph(hooks = {}) {
   });
 
   function routeReadyWhatLayer(state) {
-    const { hasPhaseHardToolStop } = require('./howPhaseToolNodes');
+    const { hasPhaseHardToolStop } = require('../../how/graph/howPhaseToolNodes');
     if (hasPhaseHardToolStop(state)) return 'emitIncomplete';
     const plan = nextWhatLayer(state);
     if (!plan.nodes.length) {
@@ -620,7 +620,7 @@ function buildWhatPhaseGraph(hooks = {}) {
       isWhatDeadlockStopReason,
       detectWhatSelectDeadlock,
       isWhatCatalogComplete,
-    } = require('./computeEligibleWhatTools');
+    } = require('../select/computeEligibleWhatTools');
     const stop = String(state?.stopReason || '');
     const budgetOrHardFail =
       stop.startsWith('BUDGET_') ||
@@ -669,7 +669,7 @@ function buildWhatPhaseGraph(hooks = {}) {
   }
 
   graph.addNode('metaGate', async (state) => {
-    const { ACTIVITY_KINDS, buildActivity } = require('../run/activityLog');
+    const { ACTIVITY_KINDS, buildActivity } = require('../../../run/progress/activityLog');
     await onProgress?.({
       node: 'metaGate',
       phase: 'what',
@@ -705,7 +705,7 @@ function buildWhatPhaseGraph(hooks = {}) {
   graph.addNode('scoreCompleteness', async (state) => {
     const score =
       state.completeness || scoreArtifactCompleteness(state, 'what');
-    const { ACTIVITY_KINDS, buildActivity } = require('../run/activityLog');
+    const { ACTIVITY_KINDS, buildActivity } = require('../../../run/progress/activityLog');
     await onProgress?.({
       node: 'scoreCompleteness',
       phase: 'what',
@@ -720,7 +720,7 @@ function buildWhatPhaseGraph(hooks = {}) {
     const gapReport = buildGapReport(score, state);
     const msg = gapReportToMessage(gapReport);
     const enrichLoop = (Number(state.enrichLoop) || 0) + 1;
-    const { ACTIVITY_KINDS, buildActivity } = require('../run/activityLog');
+    const { ACTIVITY_KINDS, buildActivity } = require('../../../run/progress/activityLog');
     await onProgress?.({
       node: 'injectGap',
       phase: 'what',
@@ -736,7 +736,7 @@ function buildWhatPhaseGraph(hooks = {}) {
   });
 
   graph.addNode('emitReady', async (state) => {
-    const { ACTIVITY_KINDS, buildActivity } = require('../run/activityLog');
+    const { ACTIVITY_KINDS, buildActivity } = require('../../../run/progress/activityLog');
     await onProgress?.({
       node: 'feasibility',
       phase: 'what',
@@ -758,7 +758,7 @@ function buildWhatPhaseGraph(hooks = {}) {
   });
 
   graph.addNode('emitIncomplete', async (state) => {
-    const { ACTIVITY_KINDS, buildActivity } = require('../run/activityLog');
+    const { ACTIVITY_KINDS, buildActivity } = require('../../../run/progress/activityLog');
     await onProgress?.({
       node: 'feasibility',
       phase: 'what',

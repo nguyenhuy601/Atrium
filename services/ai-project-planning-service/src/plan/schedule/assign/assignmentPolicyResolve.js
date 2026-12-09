@@ -7,14 +7,14 @@ const path = require('path');
 const {
   normalizeAssignmentPolicy,
   applyRankWeightsFallback,
-} = require('../config/assignmentPolicy.schema');
+} = require('./policy/assignmentPolicy.schema');
 
 let cachedDefaults = null;
 
 function loadDefaultsJson() {
   if (cachedDefaults) return cachedDefaults;
   // eslint-disable-next-line import/no-dynamic-require, global-require
-  cachedDefaults = require(path.join(__dirname, '../config/assignmentPolicy.defaults.json'));
+  cachedDefaults = require(path.join(__dirname, 'policy/assignmentPolicy.defaults.json'));
   return cachedDefaults;
 }
 

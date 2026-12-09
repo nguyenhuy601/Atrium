@@ -3,9 +3,9 @@
  * Peer sections read one frozen snapshot, not each other's proposals.
  */
 
-const { WHAT_TOOL_DEPENDENCIES, CANONICAL_ORDER } = require('../../orchestration/whatToolDag');
-const { buildInputManifest } = require('../core/inputManifest');
-const { buildContextSlice } = require('../core/contextSlice');
+const { WHAT_TOOL_DEPENDENCIES, CANONICAL_ORDER } = require('../select/whatToolDag');
+const { buildInputManifest } = require('../../parent/supervisor/inputManifest');
+const { buildContextSlice } = require('../../parent/supervisor/contextSlice');
 
 function manifestFor(state, toolName) {
   return buildInputManifest({

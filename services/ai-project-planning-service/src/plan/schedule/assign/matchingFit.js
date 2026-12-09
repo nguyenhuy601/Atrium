@@ -4,7 +4,7 @@
  * Self-contained (no require of employeeMatching — avoid circular deps).
  */
 
-const { canonicalizeProjectRoleKey, normalizeRoleKey } = require('./roleKey');
+const { canonicalizeProjectRoleKey, normalizeRoleKey } = require('../../shared/roleKey');
 
 function clamp01(n) {
   if (!Number.isFinite(n)) return 0;
@@ -259,7 +259,7 @@ function computePolicyRankScore({
   planningHints = null,
 } = {}) {
   const { scoreSoft } = require('./assignmentCriteria');
-  const { applyRankWeightsFallback } = require('../config/assignmentPolicy.schema');
+  const { applyRankWeightsFallback } = require('./policy/assignmentPolicy.schema');
 
   const critIds =
     criticalSkillIds ||

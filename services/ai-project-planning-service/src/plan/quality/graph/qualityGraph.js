@@ -3,11 +3,11 @@
  */
 
 const { Annotation, StateGraph, START, END } = require('@langchain/langgraph');
-const { isLlmEnabled } = require('../../runtime/ollamaGenerate');
-const { invokeHowSemanticLlm } = require('../../engines/howSemanticLlm');
-const { sliceByOutputBudget, clampOutputTokens } = require('../../runtime/modelOutputBudget');
-const { buildQualitySemantic, sliceQualitySources } = require('./qualityContext');
-const { readQualityLlmCases } = require('./qualityPropose');
+const { isLlmEnabled } = require('../../../llm/runtime/ollamaGenerate');
+const { invokeHowSemanticLlm } = require('../../shared/howSemanticLlm');
+const { sliceByOutputBudget, clampOutputTokens } = require('../../../llm/runtime/modelOutputBudget');
+const { buildQualitySemantic, sliceQualitySources } = require('../prepare/qualityContext');
+const { readQualityLlmCases } = require('../propose/qualityPropose');
 
 /** Several executable cases per FR; slice the completion budget accordingly. */
 const QUALITY_TOKENS_PER_FR = 2200;
@@ -59,7 +59,7 @@ async function mapPool(items, limit, fn) {
 const {
   applyQualityPlanToContainer,
   isQualityPlanStructurallyOk,
-} = require('../../engines/qualityPlan');
+} = require('../build/qualityPlan');
 
 function field() {
   return Annotation();

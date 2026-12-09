@@ -24,9 +24,9 @@ async function handleWhatSectionDerive(job, opts = {}) {
     return out;
   }
 
-  const { loadContextPackage } = require('../graph/persistContextPackage');
+  const { loadContextPackage } = require('../persistContextPackage');
   const ctx = loadContextPackage(job.contextRef, opts.env || process.env);
-  const { proposeSectionJson } = require('../../semantic/runRawSectionDerive');
+  const { proposeSectionJson } = require('../../../requirements/shared/derive/runRawSectionDerive');
 
   const bundle = payload.bundle || ctx?.bundle || null;
   if (!bundle) {

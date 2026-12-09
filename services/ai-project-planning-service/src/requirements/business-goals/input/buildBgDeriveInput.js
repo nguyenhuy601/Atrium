@@ -4,6 +4,8 @@
  * NFR, evidence.value, duplicated requirementUnderstanding/semanticItems.
  */
 
+const { BG_DERIVE_INSTRUCTION } = require('../prompt/bgDeriveInstruction');
+
 const BG_FR_SOFT_CAP = 8;
 const BG_THEME_CAP = 6;
 const BG_EVIDENCE_REF_CAP = 12;
@@ -147,7 +149,7 @@ function brqFromCanonicalRaw(canonicalRaw) {
   if (!canonicalRaw || typeof canonicalRaw !== 'object') return null;
   let section;
   try {
-    const { buildSectionInput } = require('./sectionInputContract');
+    const { buildSectionInput } = require('../../shared/input/sectionInputContract');
     section = buildSectionInput('bg', canonicalRaw);
   } catch {
     return null;
@@ -186,7 +188,7 @@ function brqFromCanonicalRaw(canonicalRaw) {
   }
   const scopeSec = (() => {
     try {
-      const { buildSectionInput } = require('./sectionInputContract');
+      const { buildSectionInput } = require('../../shared/input/sectionInputContract');
       return buildSectionInput('scope', canonicalRaw);
     } catch {
       return null;
@@ -241,7 +243,7 @@ function buildBgDeriveInput(pack, opts = {}) {
   let frFromCanon = [];
   if (canonicalRaw) {
     try {
-      const { resolveFrListForUnderstanding } = require('./sectionInputContract');
+      const { resolveFrListForUnderstanding } = require('../../shared/input/sectionInputContract');
       frFromCanon = asArray(resolveFrListForUnderstanding({ canonicalRaw }, pack));
     } catch {
       frFromCanon = [];
@@ -312,8 +314,7 @@ function buildBgDeriveInput(pack, opts = {}) {
     sourceRefs: buildSourceRefMap(evidenceRefs),
     evidenceRefs,
     intakeSource: fromCanon?.source || 'pack',
-    deriveInstruction:
-      'Derive business goal CANDIDATES. Prefer BRQ.businessGoal as primary signal; use themes + FR id/name only to enrich/split/normalize. Do not invent FR ids. Max 7 goals. Compact JSON: goals[] with goalId, statement, relatedFrIds, sourceRefs (short).',
+    deriveInstruction: BG_DERIVE_INSTRUCTION,
   };
 }
 

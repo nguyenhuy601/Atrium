@@ -5,7 +5,7 @@
  * LLM sections use slim V2 contracts (buildDeriveInputForSection) — not the shared raw dump.
  */
 
-const { buildBgDeriveInput, profileBgDeriveInput } = require('./buildBgDeriveInput');
+const { buildBgDeriveInput, profileBgDeriveInput } = require('../../business-goals/input/buildBgDeriveInput');
 const { buildDeriveInputForSection } = require('./buildSectionDeriveInputs');
 
 const FR_CAP = 40;

@@ -1,5 +1,5 @@
-const { createEvidence } = require('../evidence/evidence');
-const { runHierarchyEngine, applyHierarchyToContainer } = require('../engines/hierarchy');
+const { createEvidence } = require('../../context/evidence/evidence');
+const { runHierarchyEngine, applyHierarchyToContainer } = require('./hierarchy');
 
 async function hierarchy(input = {}, context = {}) {
   const snapshotId = input.snapshotId || null;

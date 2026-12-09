@@ -2,16 +2,16 @@
  * HOW phase entry — invoke howPhaseGraph and map the final state to phaseOut.
  */
 
-const { runPhaseOrchestrator } = require('./phaseOrchestratorGraph');
+const { runPhaseOrchestrator } = require('../../parent/graph/phaseOrchestratorGraph');
 const {
   resolveAgentBudget,
   STOP_REASONS,
-} = require('./agentBudget');
-const { buildInitialAgentFields } = require('../checkpoint/agentStateSchema');
-const { getLangGraphCheckpointer } = require('./langGraphCheckpointer');
-const { preparePhaseSnapshot } = require('./preparePhaseSnapshot');
-const { normalizeForceRerunSet } = require('./resolveHowRerunClosure');
-const { howReactCatalogTools } = require('./computeEligibleHowTools');
+} = require('../../parent/budget/agentBudget');
+const { buildInitialAgentFields } = require('../../../run/checkpoint/agentStateSchema');
+const { getLangGraphCheckpointer } = require('../../parent/checkpointer/langGraphCheckpointer');
+const { preparePhaseSnapshot } = require('../../parent/prepare/preparePhaseSnapshot');
+const { normalizeForceRerunSet } = require('../select/resolveHowRerunClosure');
+const { howReactCatalogTools } = require('../select/computeEligibleHowTools');
 
 async function runHowPhaseLangGraph({
   container,
@@ -76,7 +76,7 @@ async function runHowPhaseLangGraph({
     : [];
 
   const { checkpointer, kind: checkpointerKind } = await getLangGraphCheckpointer();
-  const { assertDurableCheckpointerForInRunHitl } = require('./hitlCheckpointerPolicy');
+  const { assertDurableCheckpointerForInRunHitl } = require('../../parent/hitl/hitlCheckpointerPolicy');
   assertDurableCheckpointerForInRunHitl({ kind: checkpointerKind });
   const threadId = String(runId || boundSnapshotId || `how-${startedAt}`);
 

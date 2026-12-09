@@ -4,11 +4,11 @@
  * No AUTO_EDGE / SRS heuristic promote. LLM fail ≠ COMPLETE_NO_EDGES.
  */
 
-const { isLlmEnabled } = require('../../runtime/ollamaGenerate');
-const { invokeHowSemanticLlm } = require('../../engines/howSemanticLlm');
+const { isLlmEnabled } = require('../../../llm/runtime/ollamaGenerate');
+const { invokeHowSemanticLlm } = require('../../shared/howSemanticLlm');
 const { semanticPromptSlice } = require('./dependencySemantic');
-const { PROMPT_VERSION } = require('./dependencyAnalysisStatus');
-const { EVENT_PAIR_TO_TYPE } = require('./dependencyTypeMap');
+const { PROMPT_VERSION } = require('../schema/dependencyAnalysisStatus');
+const { EVENT_PAIR_TO_TYPE } = require('../schema/dependencyTypeMap');
 const {
   buildDependencyProposeChunks,
   mergeDependencyLlmChunkResults,
@@ -266,13 +266,13 @@ async function proposeDependencyWithLlm({
 
   let languageInstruction = '';
   try {
-    const { languageInstruction: langFn } = require('../../semantic/buildSemanticDeriveContext');
+    const { languageInstruction: langFn } = require('../../../requirements/shared/input/buildSemanticDeriveContext');
     languageInstruction = langFn(semantic.business?.locale || 'vi');
   } catch {
     languageInstruction = '';
   }
 
-  const { resolveHowSecAttemptTimeoutMs } = require('../howSecAttemptTimeout');
+  const { resolveHowSecAttemptTimeoutMs } = require('../../shared/howSecAttemptTimeout');
   const timeoutMs = resolveHowSecAttemptTimeoutMs(env);
 
   const { charBudget, chunks } = buildDependencyProposeChunks({
@@ -322,7 +322,7 @@ async function proposeDependencyWithLlm({
 
   // Parallel by index — merge still walks slots in chunk order (RULE-04 / RULE-05).
   // Cap at LLM_MAX_INFLIGHT so waiters do not die on the 60s default queue timeout.
-  const { readLimit } = require('../../runtime/llmInflightSemaphore');
+  const { readLimit } = require('../../../llm/runtime/llmInflightSemaphore');
   const concurrency = Math.max(
     1,
     Math.min(4, readLimit(env), chunks.length)

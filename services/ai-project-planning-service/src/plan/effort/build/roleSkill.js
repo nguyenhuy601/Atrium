@@ -6,7 +6,7 @@ const {
   canonicalizeProjectRoleKey,
   isKnownProjectRole,
   resolveAllowedProjectRoleKey,
-} = require('./roleKey');
+} = require('../../shared/roleKey');
 
 const ALWAYS_ROLES = Object.freeze(['project_manager', 'business_analyst']);
 

@@ -8,7 +8,7 @@
  * Master: HOW_SEMANTIC_LLM (default on). Per-section HOW_*_LLM overrides when set.
  */
 
-const { isLlmEnabled } = require('../runtime/ollamaGenerate');
+const { isLlmEnabled } = require('../../llm/runtime/ollamaGenerate');
 
 const SEMANTIC_SECTION_KEYS = Object.freeze([
   'backlog',

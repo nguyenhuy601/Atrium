@@ -7,12 +7,12 @@ const {
   WHAT_TOOL_DEPENDENCIES,
   CANONICAL_ORDER,
 } = require('./whatToolDag');
-const { WHAT_FR_TOOL } = require('../whatSecs/sectionCatalog');
-const { successfulWhatTools, requiredWhatTools } = require('./artifactCompleteness');
+const { WHAT_FR_TOOL } = require('../../../requirements/shared/registry/sectionCatalog');
+const { successfulWhatTools, requiredWhatTools } = require('../../../judgment/completeness/artifactCompleteness');
 const {
   latestExecutionByTool,
   attemptCountForTool,
-} = require('./toolExecutionContract');
+} = require('../../how/graph/toolExecutionContract');
 
 const DEFAULT_MAX_ATTEMPTS = 3;
 

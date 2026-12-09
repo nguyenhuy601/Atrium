@@ -5,7 +5,7 @@
  */
 
 const path = require('path');
-require('dotenv').config({ path: path.join(__dirname, '..', '..', '.env') });
+require('dotenv').config({ path: path.join(__dirname, '..', '..', '..', '.env') });
 
 const amqp = require('amqplib');
 const { connectDB, disconnectDB } = require('@enterprise/shared');
@@ -15,9 +15,9 @@ const {
   resolveLlmJobsQueueName,
   resolveLlmJobsDlqName,
   LLM_JOB_SCHEMA_VERSION,
-} = require('../llmJobs/llmJobContract');
-const { processLlmJob } = require('../llmJobs/processLlmJob');
-const { resolveWorkerScale, planListenerCount } = require('../runtime/workerScale');
+} = require('../queue/llmJobContract');
+const { processLlmJob } = require('../queue/processLlmJob');
+const { resolveWorkerScale, planListenerCount } = require('./workerScale');
 
 const RECONCILE_MS = 1000;
 

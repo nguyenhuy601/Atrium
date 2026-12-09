@@ -2,7 +2,7 @@
  * Helpers for HOW Node 4 LLM propose — CTX from contextPackage (no mutate).
  */
 
-const { formatRetrievedContext } = require('../retrieval/formatRetrievedContext');
+const { formatRetrievedContext } = require('../../../context/assemble/formatRetrievedContext');
 
 /**
  * @param {object|null|undefined} contextPackage

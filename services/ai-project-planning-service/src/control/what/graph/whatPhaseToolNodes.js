@@ -2,14 +2,14 @@
  * WHAT tool helpers for whatPhaseGraph (ReAct + Pattern B).
  */
 
-const { deepMergePlanningContainers } = require('../tools/mergePlanningContainers');
-const { CANONICAL_ORDER } = require('./whatToolDag');
-const { WHAT_FR_TOOL } = require('../whatSecs/sectionCatalog');
-const { applyProposalFragment } = require('../srsProposal/srsProposalReducer');
-const { createEmptySrsProposal, isSrsProposal } = require('../srsProposal/srsProposalSchema');
-const { buildFoundationUnderstanding, applyFoundationToProposal } = require('../srsProposal/foundation');
-const { mergeSectionDeriveResult } = require('../semantic/applyRawSectionDerive');
-const { frProposeFailure } = require('../semantic/frProposeFailure');
+const { deepMergePlanningContainers } = require('../../../plan/shared/mergePlanningContainers');
+const { CANONICAL_ORDER } = require('../select/whatToolDag');
+const { WHAT_FR_TOOL } = require('../../../requirements/shared/registry/sectionCatalog');
+const { applyProposalFragment } = require('../../../proposal/reduce/srsProposalReducer');
+const { createEmptySrsProposal, isSrsProposal } = require('../../../proposal/schema/srsProposalSchema');
+const { buildFoundationUnderstanding, applyFoundationToProposal } = require('../../../proposal/foundation/foundation');
+const { mergeSectionDeriveResult } = require('../../../requirements/shared/derive/applyRawSectionDerive');
+const { frProposeFailure } = require('../../../requirements/functional-requirements/pipeline/frProposeFailure');
 
 function isPlainObject(value) {
   return value != null && typeof value === 'object' && !Array.isArray(value);

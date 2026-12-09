@@ -12,6 +12,7 @@ import ShellRoleBanner from './ShellRoleBanner';
 import TopHeader from './TopHeader';
 import { projectIdFromPathname } from './profileDeliveryRoleBadge';
 import { FIGMA_SHELL_BODY, FIGMA_SHELL_MAIN, FIGMA_SHELL_ROOT } from './figmaShellClasses';
+import { aiHitlWorkspaceMotionKey } from '../../utils/aiHitlPath';
 import { getDefaultPathForSuite, SUITE, writeStoredSuite } from '../../utils/suitePathUtils';
 import { useAppStrings } from '../../locales/appStrings';
 import { VH_MOTION_BTN } from '../../motion/classes';
@@ -30,6 +31,11 @@ function SuiteShellLayoutInner({ sidebar }) {
   const hideChrome = immersiveChrome;
   const hideTopHeader = useMemo(
     () => Boolean(projectIdFromPathname(location.pathname)),
+    [location.pathname]
+  );
+  // HITL Monitor/Review share one page — same key so the outlet (and its loader) stays mounted.
+  const outletMotionKey = useMemo(
+    () => aiHitlWorkspaceMotionKey(location.pathname),
     [location.pathname]
   );
   const headerLoading = headerLoadingLabel != null;
@@ -75,7 +81,10 @@ function SuiteShellLayoutInner({ sidebar }) {
       <div className={FIGMA_SHELL_BODY}>
         {!hideChrome ? sidebar : null}
         <div className={FIGMA_SHELL_MAIN}>
-          <PageMotion className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <PageMotion
+            presenceKey={outletMotionKey}
+            className="flex min-h-0 min-w-0 flex-1 flex-col"
+          >
             <Outlet />
           </PageMotion>
         </div>

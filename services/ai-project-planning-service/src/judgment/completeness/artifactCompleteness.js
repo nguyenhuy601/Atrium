@@ -3,7 +3,7 @@
  * WHAT ready = đã chạy đủ catalog tool (FR + mọi section peer), không chỉ có FR.
  */
 
-const { CANONICAL_ORDER: WHAT_REQUIRED_TOOLS } = require('./whatToolDag');
+const { CANONICAL_ORDER: WHAT_REQUIRED_TOOLS } = require('../../control/what/select/whatToolDag');
 
 const STOP_INCOMPLETE = 'INCOMPLETE_ARTIFACT';
 
@@ -27,7 +27,7 @@ function scoreArtifactCompleteness(state, phase) {
 
 /** Parity HOW: succeeded ∧ outputValidated via toolExecutions (fallback toolResults). */
 function successfulWhatTools(state) {
-  const { succeededValidatedTools } = require('./toolExecutionContract');
+  const { succeededValidatedTools } = require('../../control/how/graph/toolExecutionContract');
   return succeededValidatedTools(state);
 }
 
@@ -109,7 +109,7 @@ function scoreHowCompleteness(state) {
       typeof wbs === 'object' &&
       ((Array.isArray(wbs.nodes) && wbs.nodes.length > 0) ||
         (Number.isFinite(wbsLeafCount) && wbsLeafCount > 0)));
-  const { succeededValidatedTools, failedTools } = require('./toolExecutionContract');
+  const { succeededValidatedTools, failedTools } = require('../../control/how/graph/toolExecutionContract');
   const succeeded = succeededValidatedTools(state);
   const failed = failedTools(state);
   const toolOk = (name) => succeeded.has(name);
@@ -194,7 +194,7 @@ function routeAfterCompleteness(state, opts = {}) {
     const {
       isHowDeadlockStopReason,
       detectHowSelectDeadlock,
-    } = require('./computeEligibleHowTools');
+    } = require('../../control/how/select/computeEligibleHowTools');
     deadlockStop = isHowDeadlockStopReason(stop);
     // Defense: assemble path without stopReason still must not injectGap on deadlock.
     if (!deadlockStop && score.phase === 'how') {
@@ -211,7 +211,7 @@ function routeAfterCompleteness(state, opts = {}) {
       const {
         isWhatDeadlockStopReason,
         detectWhatSelectDeadlock,
-      } = require('./computeEligibleWhatTools');
+      } = require('../../control/what/select/computeEligibleWhatTools');
       deadlockStop =
         isWhatDeadlockStopReason(stop) ||
         Boolean(detectWhatSelectDeadlock(state).deadlocked);
@@ -225,7 +225,7 @@ function routeAfterCompleteness(state, opts = {}) {
   let hardToolStop = stop === 'TOOL_FAILED' || stop.startsWith('TOOL_FAILED:');
   if (!hardToolStop) {
     try {
-      const { hasPhaseHardToolStop } = require('./howPhaseToolNodes');
+      const { hasPhaseHardToolStop } = require('../../control/how/graph/howPhaseToolNodes');
       hardToolStop = hasPhaseHardToolStop(state);
     } catch {
       hardToolStop = (Array.isArray(state.toolResults) ? state.toolResults : []).some(

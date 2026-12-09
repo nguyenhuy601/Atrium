@@ -4,7 +4,7 @@
  * Empty from SKIPPED/FAILED/INCOMPLETE/cycle ≠ succeeded analysis.
  */
 
-const { ANALYSIS_STATUS } = require('./dependencyAnalysisStatus');
+const { ANALYSIS_STATUS } = require('../schema/dependencyAnalysisStatus');
 
 function asIdSet(list) {
   const set = new Set();

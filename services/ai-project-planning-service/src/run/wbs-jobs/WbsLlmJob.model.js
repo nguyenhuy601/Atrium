@@ -2,8 +2,8 @@
  * Wave M — WBS LLM job document (Mongo).
  */
 
-const mongoose = require('../db');
-const { WBS_LLM_JOB_STATUSES } = require('../contracts/howWbsLlmQueueContract');
+const mongoose = require('../../db');
+const { WBS_LLM_JOB_STATUSES } = require('../../plan/wbs/contract/howWbsLlmQueueContract');
 
 const wbsLlmJobSchema = new mongoose.Schema(
   {

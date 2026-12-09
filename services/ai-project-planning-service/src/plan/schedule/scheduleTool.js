@@ -1,18 +1,18 @@
-const { createEvidence } = require('../evidence/evidence');
+const { createEvidence } = require('../../context/evidence/evidence');
 const {
   runScheduleCapacity,
   applyScheduleCapacityToContainer,
-} = require('../engines/scheduleCapacity');
+} = require('./capacity/scheduleCapacity');
 const {
   runEmployeeMatching,
   applyMatchingToContainer,
-} = require('../engines/employeeMatching');
-const { attachTaskTimingTexts } = require('../engines/taskScheduleText');
+} = require('./assign/employeeMatching');
+const { attachTaskTimingTexts } = require('./dates/taskScheduleText');
 const {
   assembleHowToolContext,
   contextAllowsWork,
   scopeContainerTasksByContext,
-} = require('../semanticLayer/howToolContext');
+} = require('../../context/assemble/howToolContext');
 
 function leafTaskIdSet(container) {
   const set = new Set();
@@ -80,7 +80,7 @@ async function schedule(input = {}, context = {}) {
   const {
     validateScheduleInputs,
     pickStartDate,
-  } = require('../orchestration/validateScheduleInputs');
+  } = require('./prepare/validateScheduleInputs');
   const gate = validateScheduleInputs({ pack, toolData, input, container });
   if (!gate.ok) {
     const err = new Error(gate.error.message);
@@ -194,7 +194,7 @@ async function schedule(input = {}, context = {}) {
   let sprintPlanningMeta = null;
   if (contextAllowsWork(layer) && updatedContainer?.planning?.schedulePlan) {
     try {
-      const { enrichScheduleWithSprintPlanning } = require('../engines/enrichScheduleWithSprintPlanning');
+      const { enrichScheduleWithSprintPlanning } = require('./sprint/apply/enrichScheduleWithSprintPlanning');
       const enriched = await enrichScheduleWithSprintPlanning({
         pack,
         container: updatedContainer,

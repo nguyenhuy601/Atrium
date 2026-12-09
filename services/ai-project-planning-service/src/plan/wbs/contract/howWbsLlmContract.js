@@ -46,7 +46,7 @@ const WBS_LLM_DEFAULT_FR_PER_CALL = 8;
  */
 function isHowWbsLlmFlagOn(env = process.env) {
   // HOW_WBS_LLM override, else HOW_SEMANTIC_LLM master (see howSemanticLlmFlags).
-  const { isHowSemanticSectionLlmOn } = require('../config/howSemanticLlmFlags');
+  const { isHowSemanticSectionLlmOn } = require('../../shared/howSemanticLlmFlags');
   return isHowSemanticSectionLlmOn('wbs', env);
 }
 

@@ -78,12 +78,12 @@ function resolveWbsChunkPollMs(env = process.env) {
 function resolveWbsChunkWaitMs(env = process.env) {
   const n = Number(env.HOW_WBS_CHUNK_WAIT_MS);
   if (Number.isFinite(n) && n >= 1000) return Math.min(2_400_000, Math.round(n));
-  const { resolveWbsLlmJobTimeoutMs } = require('../contracts/howWbsLlmQueueContract');
+  const { resolveWbsLlmJobTimeoutMs } = require('../contract/howWbsLlmQueueContract');
   return resolveWbsLlmJobTimeoutMs(env);
 }
 
 function resolveWbsChunkSize(env = process.env) {
-  const { resolveWbsFrPerCall } = require('../contracts/howWbsLlmContract');
+  const { resolveWbsFrPerCall } = require('../contract/howWbsLlmContract');
   return resolveWbsFrPerCall(env);
 }
 

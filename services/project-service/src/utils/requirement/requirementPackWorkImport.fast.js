@@ -1,5 +1,6 @@
 /**
- * Fast FR → work import for create-from-pack (single auth setup, slim Task/PlanningItem create).
+ * Fast FR / blueprint → work import for create-from-pack and Gate2 promote.
+ * Single auth setup, rows planned in memory (bulkPlan), one insertMany per WBS depth.
  */
 
 const mongoose = require('../../db');
@@ -27,15 +28,11 @@ const { normalizeIssueType } = require('../project/projectIssueTypePerms');
 const { normalizePlanningStatus, normalizePlanningPriority } = require('../work/planningItemTypes');
 const { syncPrimaryAssignment } = require('../task/taskAssignments');
 const { normalizeEstimateHours: normalizeHoursEstimate } = require('../../services/hoursCapacityGuard.service');
-const { isFrExecutionLeaf } = require('./requirementFrLevel');
 const {
-  buildLeafAssigneeMap,
-  planningTypeForLevel,
-  cardIssueTypeForLevel,
-  isCardLevel,
-  resolveBlueprintImportLevel,
-  resolveBlueprintParentLinks,
-} = require('./requirementPackWorkImport.utils');
+  planBlueprintImport,
+  planFrImport,
+  partitionWaveByFailedAncestors,
+} = require('./requirementPackWorkImport.bulkPlan');
 
 const IMPORT_HOURS_RATIONALE = 'requirement_pack_import';
 const LARGE_PACK_WARN_ROWS = 200;
@@ -48,19 +45,6 @@ function toImportTaskDate(value) {
   if (key) return new Date(`${key}T12:00:00.000Z`);
   const d = new Date(value);
   return Number.isNaN(d.getTime()) ? null : d;
-}
-
-function sortFrRows(frList = []) {
-  return [...frList].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
-}
-
-function frDescription(row) {
-  const parts = [];
-  const desc = String(row?.description || '').trim();
-  const ac = String(row?.acceptanceCriteria || '').trim();
-  if (desc) parts.push(desc);
-  if (ac) parts.push(`Acceptance: ${ac}`);
-  return parts.join('\n\n').slice(0, 4000);
 }
 
 function parseOid(raw) {
@@ -105,42 +89,62 @@ async function legacyCanCreateCards(userId, board) {
   return false;
 }
 
-async function ensureAssigneeBoardAccessFast({ boardId, assigneeId, actorId }) {
-  if (!boardId || !assigneeId) return;
-  const assigneeOid = parseOid(assigneeId);
-  if (!assigneeOid) return;
-  const exists = await TaskBoardMember.findOne({ boardId, userId: assigneeOid }).lean();
-  if (!exists) {
-    try {
-      await TaskBoardMember.create({
-        boardId,
-        userId: assigneeOid,
-        role: 'viewer',
-        canView: true,
-        canEdit: false,
-        addedBy: actorId,
-      });
-    } catch (err) {
-      logger.warn('[requirement] ensure assignee board access failed: %s', err.message);
-    }
-  }
+/**
+ * Board viewer + project developer membership for every distinct assignee (set-based reads).
+ */
+async function ensureAssigneesBoardAccess({ board, assigneeIds, actorId }) {
+  const oids = [...new Set([...(assigneeIds || [])].map(String))].map(parseOid).filter(Boolean);
+  if (!board?._id || !oids.length) return;
+  const boardId = board._id;
+  const projectId = board.projectId || null;
+
   try {
-    const board = await TaskBoard.findById(boardId).select('projectId').lean();
-    const projectId = board?.projectId || null;
-    const existingPm = projectId
-      ? await ProjectMembership.findOne({ projectId, userId: assigneeOid }).lean()
-      : await ProjectMembership.findOne({ boardId, userId: assigneeOid }).lean();
-    if (!existingPm) {
+    const existing = await TaskBoardMember.find({ boardId, userId: { $in: oids } })
+      .select('userId')
+      .lean();
+    const have = new Set(existing.map((m) => String(m.userId)));
+    const missing = oids.filter((oid) => !have.has(String(oid)));
+    if (missing.length) {
+      await TaskBoardMember.insertMany(
+        missing.map((userId) => ({
+          boardId,
+          userId,
+          role: 'viewer',
+          canView: true,
+          canEdit: false,
+          addedBy: actorId,
+        })),
+        { ordered: false }
+      );
+    }
+  } catch (err) {
+    logger.warn('[requirement] ensure assignee board access failed: %s', err.message);
+  }
+
+  let haveMembership = new Set();
+  try {
+    const rows = await ProjectMembership.find(
+      projectId ? { projectId, userId: { $in: oids } } : { boardId, userId: { $in: oids } }
+    )
+      .select('userId')
+      .lean();
+    haveMembership = new Set(rows.map((r) => String(r.userId)));
+  } catch (err) {
+    logger.warn('[requirement] ensure assignee project membership lookup failed: %s', err.message);
+  }
+  for (const oid of oids) {
+    if (haveMembership.has(String(oid))) continue;
+    try {
       await ensureProjectMembership({
         boardId,
         projectId: projectId || undefined,
-        userId: String(assigneeOid),
+        userId: String(oid),
         projectRoleKey: DEFAULT_PROJECT_ROLE_KEYS.DEVELOPER,
         addedBy: actorId,
       });
+    } catch (err) {
+      logger.warn('[requirement] ensure assignee project membership failed: %s', err.message);
     }
-  } catch (err) {
-    logger.warn('[requirement] ensure assignee project membership failed: %s', err.message);
   }
 }
 
@@ -241,149 +245,163 @@ async function preparePackImportContext({ userId, boardId, listId, projectId }) 
   };
 }
 
-function nextPlanningSortOrder(ctx, type, explicit) {
-  if (explicit !== undefined && explicit !== null && Number.isFinite(Number(explicit))) {
-    const n = Number(explicit);
-    ctx.planningSortByType[type] = Math.max(ctx.planningSortByType[type] || 0, n);
-    return n;
-  }
-  const next = (Number(ctx.planningSortByType[type]) || 0) + 1000;
-  ctx.planningSortByType[type] = next;
-  return next;
+function nestValidators(ctx) {
+  return {
+    validatePlanningNest(itemType, parentPlanningMeta) {
+      if (!parentPlanningMeta || itemType !== 'feature') return;
+      const parentType = String(parentPlanningMeta.planningType || 'epic');
+      const check = assertNestByDepth(itemType, parentType, ctx.workTypeCfg);
+      if (!check.ok) {
+        const err = new Error(check.message || 'Planning nest denied');
+        err.statusCode = 400;
+        throw err;
+      }
+    },
+    validateCardNest({ issueType, parentTaskMeta, featureId }) {
+      const childCard = { issueType: normalizeIssueType(issueType) };
+      if (parentTaskMeta) {
+        const parentCard = { issueType: parentTaskMeta.issueType || 'task' };
+        const childType = resolveCardWorkType(childCard, parentCard);
+        const parentType = resolveCardWorkType(parentCard, null);
+        assertChildUnderParentType(childType, parentType, ctx.workTypeCfg);
+        return;
+      }
+      if (featureId) {
+        const childType = resolveCardWorkType(childCard, null);
+        assertChildUnderParentType(childType, 'feature', ctx.workTypeCfg);
+      }
+    },
+  };
 }
 
-async function createPlanningItemFast(ctx, {
-  userId,
-  type,
-  title,
-  description,
-  parentPlanningMeta,
-  sortOrder,
-  assigneeId = null,
-  startDate = null,
-  dueDate = null,
-}) {
-  const itemType = type;
-  let parentOid = null;
-  if (parentPlanningMeta && itemType === 'feature') {
-    parentOid = parentPlanningMeta.id;
-    const parentType = String(parentPlanningMeta.planningType || 'epic');
-    const check = assertNestByDepth(itemType, parentType, ctx.workTypeCfg);
-    if (!check.ok) {
-      const err = new Error(check.message || 'Planning nest denied');
-      err.statusCode = 400;
-      throw err;
-    }
-  }
-
-  const assigneeOid = parseOid(assigneeId);
-  const nextStartDate = toImportTaskDate(startDate);
-  const nextDueDate = toImportTaskDate(dueDate);
-  const row = await PlanningItem.create({
+function buildPlanningDoc(ctx, userId, entry) {
+  const assigneeOid = parseOid(entry.assigneeId);
+  const startDate = toImportTaskDate(entry.startDate);
+  const dueDate = toImportTaskDate(entry.dueDate);
+  return {
+    _id: entry.id,
     organizationId: ctx.project.organizationId,
     projectId: ctx.project._id,
-    type: itemType,
-    title: String(title || '').trim().slice(0, 240),
-    description: String(description || '').trim().slice(0, 4000),
-    parentId: parentOid,
+    type: entry.planningType,
+    title: String(entry.title || '').trim().slice(0, 240),
+    description: String(entry.description || '').trim().slice(0, 4000),
+    parentId: parseOid(entry.parentId),
     status: normalizePlanningStatus(),
     priority: normalizePlanningPriority(),
-    sortOrder: nextPlanningSortOrder(ctx, itemType, sortOrder),
+    sortOrder: entry.sortOrder,
     createdBy: userId,
     ...(assigneeOid ? { assigneeId: assigneeOid } : {}),
-    ...(nextStartDate ? { startDate: nextStartDate } : {}),
-    ...(nextDueDate ? { dueDate: nextDueDate } : {}),
-  });
-  return row.toObject();
+    ...(startDate ? { startDate } : {}),
+    ...(dueDate ? { dueDate } : {}),
+  };
 }
 
-function assertCardNest(ctx, { issueType, parentTaskMeta, featureId }) {
-  const childCard = { issueType: normalizeIssueType(issueType) };
-  if (parentTaskMeta) {
-    const parentCard = { issueType: parentTaskMeta.issueType || 'task' };
-    const childType = resolveCardWorkType(childCard, parentCard);
-    const parentType = resolveCardWorkType(parentCard, null);
-    assertChildUnderParentType(childType, parentType, ctx.workTypeCfg);
-    return;
-  }
-  if (featureId) {
-    const childType = resolveCardWorkType(childCard, null);
-    assertChildUnderParentType(childType, 'feature', ctx.workTypeCfg);
-  }
-}
-
-async function createCardFast(ctx, {
-  userId,
-  title,
-  description,
-  issueType,
-  parentTaskId,
-  epicId,
-  featureId,
-  estimateHours,
-  assigneeId,
-  parentTaskMeta,
-  startDate,
-  dueDate,
-  sourceFrKey = '',
-  sourceUcKey = '',
-  blueprintTaskId = '',
-}) {
-  assertCardNest(ctx, {
-    issueType,
-    parentTaskMeta,
-    featureId,
-  });
-
-  const nextPos = ctx.nextCardPosition + 1000;
-  ctx.nextCardPosition = nextPos;
-
-  const nextEstimateHours =
-    estimateHours != null && Number.isFinite(Number(estimateHours))
-      ? normalizeHoursEstimate(estimateHours)
+function buildCardDoc(ctx, userId, entry) {
+  const estimateHours =
+    entry.estimateHours != null && Number.isFinite(Number(entry.estimateHours))
+      ? normalizeHoursEstimate(entry.estimateHours)
       : null;
-
-  const assigneeOid = parseOid(assigneeId);
+  const assigneeOid = parseOid(entry.assigneeId);
   const synced = syncPrimaryAssignment(assigneeOid ? String(assigneeOid) : null, []);
-  const nextStartDate = toImportTaskDate(startDate);
-  const nextDueDate = toImportTaskDate(dueDate);
-
-  const row = await Task.create({
+  const description = String(entry.description || '').trim();
+  return {
+    _id: entry.id,
     boardId: ctx.board._id,
     listId: ctx.list._id,
     projectId: ctx.board.projectId || null,
-    parentTaskId: parseOid(parentTaskId),
+    parentTaskId: parseOid(entry.parentTaskId),
     organizationId: ctx.board.organizationId,
     teamId: null,
     departmentId: null,
     divisionId: null,
-    title: String(title || '').trim(),
-    summary: String(description || '').trim().slice(0, 500),
-    description: String(description || '').trim().slice(0, 12000),
+    title: String(entry.title || '').trim(),
+    summary: description.slice(0, 500),
+    description: description.slice(0, 12000),
     assigneeId: synced.assigneeId || null,
     assignments: synced.assignments,
     createdBy: userId,
     priority: 'medium',
-    estimateHours: nextEstimateHours,
-    startDate: nextStartDate,
-    dueDate: nextDueDate,
-    position: nextPos,
-    epicId: parseOid(epicId),
-    featureId: parseOid(featureId),
-    issueType: normalizeIssueType(issueType),
-    sourceFrKey: String(sourceFrKey || '').trim().slice(0, 120),
-    sourceUcKey: String(sourceUcKey || '').trim().slice(0, 120),
-    blueprintTaskId: String(blueprintTaskId || '').trim().slice(0, 120),
+    estimateHours,
+    startDate: toImportTaskDate(entry.startDate),
+    dueDate: toImportTaskDate(entry.dueDate),
+    position: entry.position,
+    epicId: parseOid(entry.epicId),
+    featureId: parseOid(entry.featureId),
+    issueType: normalizeIssueType(entry.issueType),
+    sourceFrKey: String(entry.sourceFrKey || '').trim().slice(0, 120),
+    sourceUcKey: String(entry.sourceUcKey || '').trim().slice(0, 120),
+    blueprintTaskId: String(entry.blueprintTaskId || '').trim().slice(0, 120),
     aiGenerated: true,
     isActive: true,
     status: 'todo',
-  });
+  };
+}
 
-  if (synced.assigneeId) {
-    ctx.assigneeIds.add(String(synced.assigneeId));
+/** @returns {Promise<Set<string>>} ids actually persisted */
+async function insertDocs(Model, docs) {
+  if (!docs.length) return new Set();
+  try {
+    const inserted = await Model.insertMany(docs, { ordered: false });
+    return new Set(inserted.map((d) => String(d._id)));
+  } catch (err) {
+    logger.warn('[requirement] import insertMany %s partial: %s', Model.modelName, err.message);
+    const rows = await Model.find({ _id: { $in: docs.map((d) => d._id) } })
+      .select('_id')
+      .lean();
+    return new Set(rows.map((r) => String(r._id)));
   }
+}
 
-  return row.toObject();
+/**
+ * Persist a bulkPlan wave by wave. Entries under a failed ancestor are not written.
+ * Task / PlanningItem have no save middleware and this path emits no analytics, so
+ * insertMany keeps the same side effects as the former per-row create.
+ * @returns {Promise<{ insertedKeys: Set<string>, failed: Array<object> }>}
+ */
+async function persistPlanWaves(ctx, userId, plan) {
+  const insertedKeys = new Set();
+  const failedKeys = new Set();
+  const failed = [];
+
+  for (const wave of plan.waves) {
+    const { ready, dropped } = partitionWaveByFailedAncestors(wave, failedKeys);
+    for (const entry of dropped) failed.push({ entry, message: 'parent_insert_failed' });
+
+    const planningEntries = ready.filter((e) => e.kind === 'planning');
+    const cardEntries = ready.filter((e) => e.kind === 'task');
+    const [okPlanning, okCards] = await Promise.all([
+      insertDocs(
+        PlanningItem,
+        planningEntries.map((e) => buildPlanningDoc(ctx, userId, e))
+      ),
+      insertDocs(
+        Task,
+        cardEntries.map((e) => buildCardDoc(ctx, userId, e))
+      ),
+    ]);
+
+    for (const entry of ready) {
+      const okSet = entry.kind === 'planning' ? okPlanning : okCards;
+      if (okSet.has(String(entry.id))) {
+        insertedKeys.add(entry.key);
+      } else {
+        failedKeys.add(entry.key);
+        failed.push({ entry, message: 'insert_failed' });
+      }
+    }
+  }
+  return { insertedKeys, failed };
+}
+
+function countInserted(plan, insertedKeys) {
+  const out = { planningItems: 0, cards: 0, assigned: 0 };
+  for (const entry of plan.entries) {
+    if (!insertedKeys.has(entry.key)) continue;
+    if (entry.kind === 'planning') out.planningItems += 1;
+    else out.cards += 1;
+    if (parseOid(entry.assigneeId)) out.assigned += 1;
+  }
+  return out;
 }
 
 /**
@@ -432,136 +450,35 @@ async function importRequirementPackWorkItemsFast(input) {
     projectId,
   });
 
-  const assigneeMap = buildLeafAssigneeMap(leafAssignments, []);
+  const plan = planFrImport(frList, {
+    ...nestValidators(ctx),
+    leafAssignments,
+    nextCardPosition: ctx.nextCardPosition,
+    planningSortByType: ctx.planningSortByType,
+  });
 
-  const idMap = new Map();
+  await ensureAssigneesBoardAccess({
+    board: ctx.board,
+    assigneeIds: plan.assigneeIds,
+    actorId: userId,
+  });
+
+  const { insertedKeys, failed } = await persistPlanWaves(ctx, userId, plan);
+  const counts = countInserted(plan, insertedKeys);
+  const warnings = [
+    ...plan.warnings,
+    ...failed.map(({ entry, message }) => `FR ${entry.key}: ${message}`),
+  ];
+  for (const msg of warnings) logger.warn('[requirement] import work skip: %s', msg);
+
   const stats = {
-    planningItems: 0,
-    cards: 0,
-    assigned: 0,
-    skipped: 0,
-    warnings: [],
-    durationMs: 0,
+    planningItems: counts.planningItems,
+    cards: counts.cards,
+    assigned: counts.assigned,
+    skipped: plan.skipped + failed.length,
+    warnings,
+    durationMs: Date.now() - startMs,
   };
-
-  for (const row of sortFrRows(frList)) {
-    const externalId = String(row.externalId || '').trim();
-    const level = String(row.level || '').trim();
-    const parentExt = String(row.parentExternalId || '').trim();
-    const parentRef = parentExt ? idMap.get(parentExt) : null;
-    const title = String(row.name || externalId || 'Work item').trim().slice(0, 240);
-    const description = frDescription(row);
-    const estimateHours =
-      row.estimateHours != null && Number.isFinite(Number(row.estimateHours))
-        ? Number(row.estimateHours)
-        : null;
-
-    try {
-      const planningType = planningTypeForLevel(level);
-      if (planningType) {
-        let parentPlanningMeta = null;
-        if (parentRef?.kind === 'planning') {
-          parentPlanningMeta = {
-            id: parentRef.id,
-            planningType: parentRef.planningType || parentRef.level,
-          };
-        }
-
-        const created = await createPlanningItemFast(ctx, {
-          userId,
-          type: planningType,
-          title,
-          description,
-          parentPlanningMeta: planningType === 'feature' ? parentPlanningMeta : null,
-          sortOrder: row.sortOrder,
-        });
-
-        idMap.set(externalId, {
-          kind: 'planning',
-          id: created._id,
-          level,
-          planningType,
-          epicId: planningType === 'epic' ? created._id : parentRef?.epicId || null,
-          featureId: planningType === 'feature' ? created._id : null,
-        });
-        stats.planningItems += 1;
-        continue;
-      }
-
-      if (!isCardLevel(level)) {
-        stats.skipped += 1;
-        continue;
-      }
-
-      const issueType = cardIssueTypeForLevel(level);
-      let parentTaskId = null;
-      let epicId = null;
-      let featureId = null;
-      let parentTaskMeta = null;
-
-      if (parentRef?.kind === 'task') {
-        parentTaskId = parentRef.id;
-        epicId = parentRef.epicId || null;
-        featureId = parentRef.featureId || null;
-        parentTaskMeta = { issueType: parentRef.issueType || 'task' };
-      } else if (parentRef?.kind === 'planning') {
-        // Prefer planningType; accept Title Case / lowercase level from FR or HOW
-        const pType =
-          parentRef.planningType ||
-          planningTypeForLevel(parentRef.level);
-        if (pType === 'feature') {
-          featureId = parentRef.id;
-          epicId = parentRef.epicId || null;
-        } else if (pType === 'epic') {
-          epicId = parentRef.id;
-        }
-      }
-
-      const assigneeId =
-        isFrExecutionLeaf(row, frList) && assigneeMap.has(externalId)
-          ? assigneeMap.get(externalId)
-          : null;
-
-      const card = await createCardFast(ctx, {
-        userId,
-        title,
-        description,
-        issueType,
-        parentTaskId,
-        epicId,
-        featureId,
-        estimateHours,
-        assigneeId,
-        parentTaskMeta,
-      });
-
-      idMap.set(externalId, {
-        kind: 'task',
-        id: card._id,
-        level,
-        issueType: card.issueType,
-        epicId: card.epicId || epicId || null,
-        featureId: card.featureId || featureId || null,
-      });
-      stats.cards += 1;
-      if (assigneeId) stats.assigned += 1;
-    } catch (err) {
-      stats.skipped += 1;
-      const msg = `FR ${externalId} (${level}): ${err.message}`;
-      stats.warnings.push(msg);
-      logger.warn('[requirement] import work skip: %s', msg);
-    }
-  }
-
-  for (const assigneeId of ctx.assigneeIds) {
-    await ensureAssigneeBoardAccessFast({
-      boardId: ctx.board._id,
-      assigneeId,
-      actorId: userId,
-    });
-  }
-
-  stats.durationMs = Date.now() - startMs;
   logger.info(
     '[requirement] import work fast pack=%s planning=%d cards=%d assigned=%d skipped=%d ms=%d',
     String(pack?._id || ''),
@@ -622,128 +539,41 @@ async function importBlueprintWorkItemsFast(input) {
     projectId,
   });
 
-  const idMap = new Map();
-  const stats = {
-    planningItems: 0,
-    cards: 0,
-    assigned: 0,
-    skipped: 0,
-    warnings: [],
-    durationMs: 0,
-    source: 'blueprint',
-  };
+  const plan = planBlueprintImport(rows, {
+    ...nestValidators(ctx),
+    nextCardPosition: ctx.nextCardPosition,
+    planningSortByType: ctx.planningSortByType,
+  });
 
-  for (const row of rows) {
-    const blueprintTaskId = String(row.blueprintTaskId || '').trim();
-    if (!blueprintTaskId) {
-      stats.skipped += 1;
-      continue;
-    }
-    const parentRef = row.parentBlueprintTaskId
-      ? idMap.get(String(row.parentBlueprintTaskId))
-      : null;
-    const level = resolveBlueprintImportLevel(row);
-    const title = String(row.name || blueprintTaskId).trim().slice(0, 240);
-    const description = String(row.description || '').trim().slice(0, 4000);
-    const estimateHours =
-      row.effortHours != null && Number.isFinite(Number(row.effortHours))
-        ? Number(row.effortHours)
-        : null;
-    const assigneeId = parseOid(row.assigneeUserId);
-    const links = resolveBlueprintParentLinks(parentRef);
+  await ensureAssigneesBoardAccess({
+    board: ctx.board,
+    assigneeIds: plan.assigneeIds,
+    actorId: userId,
+  });
 
-    try {
-      const planningType = planningTypeForLevel(level);
-      if (!planningType && !isCardLevel(level)) {
-        stats.skipped += 1;
-        stats.warnings.push({
-          blueprintTaskId,
-          message: `unsupported_level:${level}`,
-        });
-        continue;
-      }
-
-      if (assigneeId) {
-        await ensureAssigneeBoardAccessFast({
-          boardId: ctx.board._id,
-          assigneeId,
-          actorId: userId,
-        });
-      }
-
-      if (planningType) {
-        const created = await createPlanningItemFast(ctx, {
-          userId,
-          type: planningType,
-          title,
-          description,
-          parentPlanningMeta: planningType === 'feature' ? links.parentPlanningMeta : null,
-          sortOrder: row.sortOrder,
-          assigneeId,
-          startDate: row.startDate || null,
-          dueDate: row.dueDate || null,
-        });
-
-        idMap.set(blueprintTaskId, {
-          kind: 'planning',
-          id: created._id,
-          level,
-          planningType,
-          epicId: planningType === 'epic' ? created._id : links.epicId || parentRef?.epicId || null,
-          featureId: planningType === 'feature' ? created._id : null,
-        });
-        stats.planningItems += 1;
-        if (created.assigneeId) stats.assigned += 1;
-        continue;
-      }
-
-      const issueType = cardIssueTypeForLevel(level);
-
-      const card = await createCardFast(ctx, {
-        userId,
-        title,
-        description,
-        issueType,
-        parentTaskId: links.parentTaskId,
-        epicId: links.epicId,
-        featureId: links.featureId,
-        estimateHours,
-        assigneeId,
-        startDate: row.startDate || null,
-        dueDate: row.dueDate || null,
-        parentTaskMeta: links.parentTaskMeta,
-        sourceFrKey: row.sourceFrKey || '',
-        sourceUcKey: row.sourceUcKey || '',
-        blueprintTaskId,
-      });
-
-      idMap.set(blueprintTaskId, {
-        kind: 'task',
-        id: card._id,
-        level,
-        issueType: card.issueType || issueType,
-        epicId: card.epicId || links.epicId || null,
-        featureId: card.featureId || links.featureId || null,
-        blueprintTaskId,
-      });
-      stats.cards += 1;
-      if (assigneeId) stats.assigned += 1;
-    } catch (err) {
-      stats.skipped += 1;
-      stats.warnings.push({
-        blueprintTaskId,
-        level,
-        message: err.message || 'import_failed',
-      });
-      logger.warn(
-        '[requirement] import blueprint skip %s: %s',
-        blueprintTaskId,
-        err.message || err
-      );
-    }
+  const { insertedKeys, failed } = await persistPlanWaves(ctx, userId, plan);
+  const counts = countInserted(plan, insertedKeys);
+  const warnings = [
+    ...plan.warnings,
+    ...failed.map(({ entry, message }) => ({
+      blueprintTaskId: entry.key,
+      level: entry.kind === 'planning' ? entry.planningType : entry.issueType,
+      message,
+    })),
+  ];
+  for (const w of warnings) {
+    logger.warn('[requirement] import blueprint skip %s: %s', w.blueprintTaskId, w.message);
   }
 
-  stats.durationMs = Date.now() - startMs;
+  const stats = {
+    planningItems: counts.planningItems,
+    cards: counts.cards,
+    assigned: counts.assigned,
+    skipped: plan.skipped + failed.length,
+    warnings,
+    durationMs: Date.now() - startMs,
+    source: 'blueprint',
+  };
   logger.info(
     '[requirement] import blueprint pack=%s planning=%d cards=%d assigned=%d skipped=%d ms=%d',
     String(pack?._id || ''),
@@ -773,8 +603,8 @@ async function importBlueprintWorkItemsFast(input) {
 
   // blueprintId → Mongo id (task or planning) for Gate2 sprint/dep materialize
   const blueprintIdMap = {};
-  for (const [bpId, ref] of idMap.entries()) {
-    if (ref?.id) blueprintIdMap[String(bpId)] = String(ref.id);
+  for (const [bpId, ref] of plan.idMap.entries()) {
+    if (ref?.id && insertedKeys.has(bpId)) blueprintIdMap[String(bpId)] = String(ref.id);
   }
   stats.blueprintIdMap = blueprintIdMap;
 

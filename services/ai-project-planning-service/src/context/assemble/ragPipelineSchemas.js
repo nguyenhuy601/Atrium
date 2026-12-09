@@ -81,7 +81,7 @@ function classifyQueryIntent(query = '') {
   if (/\b(metric|capacity|hours|effort|allocation)\b/.test(q)) return 'metric_def';
   // History logical intents before generic skill_def (tech words overlap)
   try {
-    const { classifyHistoryIntent } = require('./employeeHistoryIntent');
+    const { classifyHistoryIntent } = require('../retrieve/employeeHistoryIntent');
     const histIntent = classifyHistoryIntent(q);
     if (histIntent && histIntent !== 'history_snippet') return histIntent;
   } catch {

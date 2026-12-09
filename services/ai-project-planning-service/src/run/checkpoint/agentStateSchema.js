@@ -258,7 +258,7 @@ function normalizeAgentState(raw = {}) {
   if (isPlainObject(src.generationHealth)) {
     const {
       normalizeGenerationHealth,
-    } = require('../contracts/generationHealthContract');
+    } = require('./generationHealthContract');
     out.generationHealth = normalizeGenerationHealth(src.generationHealth);
   }
 

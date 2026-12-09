@@ -5,9 +5,9 @@
  */
 
 const { Annotation, StateGraph, START, END } = require('@langchain/langgraph');
-const { isLlmEnabled } = require('../../runtime/ollamaGenerate');
-const { invokeHowSemanticLlm } = require('../../engines/howSemanticLlm');
-const { applyRiskToContainer, bandFromScore, scoreFromPi } = require('../../engines/risk');
+const { isLlmEnabled } = require('../../../llm/runtime/ollamaGenerate');
+const { invokeHowSemanticLlm } = require('../../shared/howSemanticLlm');
+const { applyRiskToContainer, bandFromScore, scoreFromPi } = require('../apply/risk');
 
 function field() {
   return Annotation();
@@ -46,13 +46,13 @@ function applyRiskScope(semanticOut, riskScope) {
 }
 
 async function buildRiskSemantic({ pack = {}, container = {}, env = process.env, contextPackage = null, snapshot = null, snapshotId = null, riskScope = null } = {}) {
-  const { normalizeDeriveLocale } = require('../../semantic/buildSemanticDeriveContext');
+  const { normalizeDeriveLocale } = require('../../../requirements/shared/input/buildSemanticDeriveContext');
   const {
     assembleHowToolContext,
     slimLayer,
     contextAllowsWork,
     missingSlotsFor,
-  } = require('../../semanticLayer/howToolContext');
+  } = require('../../../context/assemble/howToolContext');
   const locale = normalizeDeriveLocale(
     pack?.aiAnalysis?.deriveLocale || pack?.locale || env.PHASE1_DERIVE_LOCALE
   );
@@ -114,7 +114,7 @@ function buildRiskFacts(semOut) {
 async function proposeRisk({ semantic, facts, env, generateJsonFn }) {
   if (!semantic) return { ok: false, skipped: true, meta: { fallbackReason: 'missing_SEMANTIC' } };
   if (!isLlmEnabled(env)) return { ok: false, skipped: true, meta: { fallbackReason: 'LLM_off' } };
-  const { languageInstruction } = require('../../semantic/buildSemanticDeriveContext');
+  const { languageInstruction } = require('../../../requirements/shared/input/buildSemanticDeriveContext');
   const system = [
     'You are a project risk analyst. Return JSON only.',
     'Report only risks with a concrete trigger present in SEMANTIC or FACTS. Do not invent generic risks.',
@@ -133,7 +133,7 @@ async function proposeRisk({ semantic, facts, env, generateJsonFn }) {
     `ALLOW=${JSON.stringify(facts.allowLists)}`,
     `SHAPE={"risks":[{"title":"","trigger":"","impactDescription":"","relatedFrIds":[],"probability":1,"impact":1,"mitigation":""}]}`,
   ].join('\n');
-  const { resolveHowSecAttemptTimeoutMs } = require('../howSecAttemptTimeout');
+  const { resolveHowSecAttemptTimeoutMs } = require('../../shared/howSecAttemptTimeout');
   const llm = await invokeHowSemanticLlm({
     system,
     user,

@@ -4,8 +4,8 @@
  */
 
 const { proposeWbsTasksWithLlm, isHowWbsLlmEnabled } = require('./wbsProposeLlm');
-const { resolveWbsStoriesFromSot } = require('./wbsStorySot');
-const { buildWbsSemanticFromStories } = require('./wbsSemantic');
+const { resolveWbsStoriesFromSot } = require('../read-stories/wbsStorySot');
+const { buildWbsSemanticFromStories } = require('../prepare/wbsSemantic');
 
 /** Whitelist only — never persist legacy hierarchy_chunked / void meta keys. */
 const WBS_META_KEYS = Object.freeze([

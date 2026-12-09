@@ -9,11 +9,11 @@ const {
   validateContextPackage,
   RAG_PIPELINE_STEPS,
 } = require('./ragPipelineSchemas');
-const { retrieveStub } = require('./retrieveStub');
-const { retrieveKeyword } = require('./retrieveKeyword');
-const { retrieveHybrid } = require('./retrieveHybrid');
-const { retrieveQdrant } = require('./retrieveQdrant');
-const { rerankAndFilter } = require('./rerankFilter');
+const { retrieveStub } = require('../retrieve/retrieveStub');
+const { retrieveKeyword } = require('../retrieve/retrieveKeyword');
+const { retrieveHybrid } = require('../retrieve/retrieveHybrid');
+const { retrieveQdrant } = require('../retrieve/retrieveQdrant');
+const { rerankAndFilter } = require('../retrieve/rerankFilter');
 
 function assembleCitations({
   query,
@@ -161,7 +161,7 @@ async function runRagPipeline(input = {}) {
       throw err;
     }
     if (input.snapshot && typeof input.snapshot === 'object') {
-      const { assertSnapshotBoundary } = require('../knowledge/assertSnapshotBoundary');
+      const { assertSnapshotBoundary } = require('../../intake/snapshot/assertSnapshotBoundary');
       assertSnapshotBoundary({
         snapshotId,
         snapshot: input.snapshot,

@@ -3,8 +3,8 @@
  * Reuses CR→FR + epic/backlog derive; builds a lite frUnderstanding for proposal/Gate compat.
  */
 
-const { TASK_POLICIES } = require('./semanticTaskRegistry');
-const { HIERARCHY_PROMPT_RULES } = require('./hierarchyPromptRules');
+const { TASK_POLICIES } = require('../../shared/registry/semanticTaskRegistry');
+const { HIERARCHY_PROMPT_RULES } = require('../prompt/hierarchyPromptRules');
 const {
   prepareFrSnapshotForPipeline,
   finalizeFrSemanticFromPipeline,
@@ -55,7 +55,7 @@ function buildLiteFrUnderstanding(requirements = [], meta = {}) {
  */
 function enrichWithRequirementAnalysis(lite, snapshot, pack) {
   try {
-    const { requirementAnalysis } = require('../tools/requirementAnalysis');
+    const { requirementAnalysis } = require('../../analysis/requirementAnalysisTool');
     // Sync-looking API is async — caller must await; we keep sync try via then not used here.
     return { lite, analysisPromise: requirementAnalysis(snapshot || { functionalRequirements: lite.requirements }, { pack }) };
   } catch {
@@ -116,7 +116,7 @@ async function runFrSectionDerive(opts = {}) {
   });
 
   try {
-    const { requirementAnalysis } = require('../tools/requirementAnalysis');
+    const { requirementAnalysis } = require('../../analysis/requirementAnalysisTool');
     const analysis = await requirementAnalysis(
       {
         ...(snapshot || {}),

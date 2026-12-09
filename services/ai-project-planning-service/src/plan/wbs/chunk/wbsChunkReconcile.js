@@ -9,8 +9,8 @@ const {
   resolveDecompositionOutcome,
   acCitationCoversWhitelist,
   resolveAcRefToWhitelist,
-} = require('../engines/wbsProposeLlm');
-const { assessDecompositionQuality } = require('../engines/wbsDecompositionQuality');
+} = require('../propose/wbsProposeLlm');
+const { assessDecompositionQuality } = require('../accept/wbsDecompositionQuality');
 
 function frIdOf(leaf) {
   return String(leaf?.sourceFrIds?.[0] || '').trim();

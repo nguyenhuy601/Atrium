@@ -29,6 +29,19 @@ export function normalizeAiHitlTab(raw) {
 }
 
 /**
+ * Monitor and Review are tabs of one workspace. Collapse those pathnames so
+ * route presence (PageMotion key) does not remount the outlet and replay the loader.
+ * Other paths are unchanged.
+ * @param {string} pathname
+ * @returns {string}
+ */
+export function aiHitlWorkspaceMotionKey(pathname = '') {
+  const path = String(pathname || '').replace(/\/+/g, '/');
+  if (!/\/ai-hitl(?:\/(?:review|monitor))?\/?$/i.test(path)) return path;
+  return path.replace(/\/ai-hitl(?:\/(?:review|monitor))?\/?$/i, '/ai-hitl');
+}
+
+/**
  * Parse tab from pathname (.../ai-hitl or .../ai-hitl/review|monitor).
  * @param {string} pathname
  * @returns {'monitor'|'review'|null} null if not an ai-hitl path

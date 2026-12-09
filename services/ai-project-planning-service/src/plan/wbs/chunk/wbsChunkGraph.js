@@ -14,14 +14,14 @@ const {
   interrupt,
 } = require('@langchain/langgraph');
 const { resolveWbsChunkTransport } = require('./wbsChunkContract');
-const { runScaledPool } = require('../runtime/workerScale');
-const { planWbsCallSlices } = require('../contracts/howWbsLlmContract');
+const { runScaledPool } = require('../../../run/workers/workerScale');
+const { planWbsCallSlices } = require('../contract/howWbsLlmContract');
 const { listWorkUnitsByRun, markDeadLetter } = require('./wbsWorkUnitStore');
 const { dispatchWbsChunk } = require('./wbsChunkDispatcher');
 const { processWbsChunk } = require('./processWbsChunk');
 const { publishWbsChunkDeadLetter } = require('./wbsChunkPublisher');
 const { reconcileWbsChunks } = require('./wbsChunkReconcile');
-const { filterStoriesForChunkFr, semanticForWbsChunk } = require('../engines/buildWbsChunkSemantic');
+const { filterStoriesForChunkFr, semanticForWbsChunk } = require('../prompt/buildWbsChunkSemantic');
 
 function lastWrite() {
   return Annotation();

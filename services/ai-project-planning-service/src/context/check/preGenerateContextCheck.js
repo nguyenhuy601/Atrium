@@ -2,9 +2,9 @@
  * Pre-generate context checks (Wave 1) — scope, required, basic citations, provenance.
  */
 
-const { matchesScope } = require('./scopeFilter');
-const { isExcludedFromGenerate, isAiDraft } = require('./provenanceFilters');
-const { assessEvidenceStatus, deriveCpQuality } = require('./ragStatus');
+const { matchesScope } = require('../retrieve/scopeFilter');
+const { isExcludedFromGenerate, isAiDraft } = require('../retrieve/provenanceFilters');
+const { assessEvidenceStatus, deriveCpQuality } = require('../assemble/ragStatus');
 
 /**
  * @param {{
