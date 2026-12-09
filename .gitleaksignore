@@ -1,0 +1,4 @@
+# Historic findings only (commit-pinned). Both keys are untracked from HEAD and
+# rotated: atrium-cd-deploy is no longer in the VPS authorized_keys.
+987c634e87a66007a6345ecde66bf343f9225f3a:atrium-cd-deploy:private-key:1
+5f688e6bc4ceaab7b6d5acb9a601cbc2d4f83b67:certs/key.pem:private-key:1

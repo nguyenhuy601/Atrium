@@ -21,6 +21,7 @@ paths = [
   '''(?i)\.cursor/plans/''',
   '''(?i)^docs/''',
   '''(?i)PlanningGanttPanel\.jsx$''',
+  '''(?i)(^|/)\.grapuco/''',
 ]
 regexes = [
   '''(?i)test-invite-secret''',
