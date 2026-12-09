@@ -5,7 +5,7 @@
 const GateReview = require('../../models/GateReview');
 const GateSubmission = require('../../models/GateSubmission');
 const ArtifactRevision = require('../../models/ArtifactRevision');
-const { recordGate1Audit } = require('../../services/audit.service');
+const { recordGate1Audit, recordGate1AuditBatch } = require('../../services/audit.service');
 const {
   applyGate1DecisionBatch,
   buildSubmissionFromBatchResult,
@@ -210,7 +210,7 @@ async function applyGate1TrustOnSubmit({
     organizationId,
     reviewId: review.reviewId,
     store,
-    recordGate1Audit,
+    recordGate1AuditBatch,
     requestId,
   });
 

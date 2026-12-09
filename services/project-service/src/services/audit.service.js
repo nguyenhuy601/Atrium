@@ -75,7 +75,7 @@ async function recordMutationAudit({
  * Gate1 Review Trust — business audit with revision pointers only (no proposal blob).
  * Always persists (does not no-op when PROJECT_AUDIT_V1=0) — Gate1 trust must not be bypassed.
  */
-async function recordGate1Audit({
+function buildGate1AuditDoc({
   organizationId,
   actorUserId,
   action,
@@ -111,22 +111,41 @@ async function recordGate1Audit({
   // Pointer-only before/after — never embed srsProposal
   const before = fromRevisionId ? { revisionId: fromRevisionId } : null;
   const after = toRevisionId ? { revisionId: toRevisionId } : null;
+  return {
+    organizationId,
+    actorUserId,
+    action: String(action).slice(0, 96),
+    resourceType: 'gate_review',
+    resourceId,
+    before,
+    after,
+    requestId: String(requestId || '').slice(0, 96),
+    meta,
+  };
+}
+
+async function recordGate1Audit(params) {
+  const doc = buildGate1AuditDoc(params);
+  if (!doc) return null;
   try {
-    const doc = await AuditEvent.create({
-      organizationId,
-      actorUserId,
-      action: String(action).slice(0, 96),
-      resourceType: 'gate_review',
-      resourceId,
-      before,
-      after,
-      requestId: String(requestId || '').slice(0, 96),
-      meta,
-    });
-    return doc.toObject();
+    const created = await AuditEvent.create(doc);
+    return created.toObject();
   } catch (err) {
     logger.warn('[audit] Gate1 record failed: %s', err.message);
     return null;
+  }
+}
+
+/** Single round-trip for large Gate1 submits (one audit per proposal item). */
+async function recordGate1AuditBatch(entries) {
+  const docs = (entries || []).map(buildGate1AuditDoc).filter(Boolean);
+  if (!docs.length) return 0;
+  try {
+    const created = await AuditEvent.insertMany(docs, { ordered: false });
+    return created.length;
+  } catch (err) {
+    logger.warn('[audit] Gate1 batch record failed (%d docs): %s', docs.length, err.message);
+    return 0;
   }
 }
 
@@ -163,6 +182,7 @@ module.exports = {
   recordAudit,
   recordMutationAudit,
   recordGate1Audit,
+  recordGate1AuditBatch,
   listAuditEvents,
   denyDeleteAudit,
   isProjectAuditV1Enabled,

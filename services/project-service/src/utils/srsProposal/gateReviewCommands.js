@@ -71,11 +71,45 @@ function resolveCreateTitle(editedPayload) {
   return String(payload.title || payload.name || '').trim();
 }
 
+function cloneProposal(proposal) {
+  return JSON.parse(JSON.stringify(proposal));
+}
+
+/** logicalId → proposal row (first wins, same as listProposalItems().find). */
+function buildItemIndex(proposal) {
+  const index = new Map();
+  for (const row of listProposalItems(proposal)) {
+    const id = String(row.logicalId);
+    if (!index.has(id)) index.set(id, row);
+  }
+  return index;
+}
+
+function ensureDraftReview(draft) {
+  draft.review = draft.review || { decisions: {}, locks: {}, summary: {} };
+  draft.review.decisions = draft.review.decisions || {};
+}
+
 /**
  * BA create: insert new proposal item + baseline revision (no prior tip).
  */
-function applyCreateDecisionPure({
-  proposal,
+function applyCreateDecisionPure(args) {
+  const draft = cloneProposal(args.proposal);
+  const result = applyCreateDecisionToDraft({
+    ...args,
+    draft,
+    itemIndex: buildItemIndex(draft),
+  });
+  draft.review.summary = computeReviewSummary(draft);
+  return { proposal: draft, ...result };
+}
+
+/**
+ * Mutates `draft` + `itemIndex`; caller owns cloning and summary recompute.
+ */
+function applyCreateDecisionToDraft({
+  draft,
+  itemIndex,
   logicalId,
   decision,
   userId,
@@ -86,7 +120,7 @@ function applyCreateDecisionPure({
 }) {
   if (
     expectedReviewVersion != null &&
-    Number(proposal.reviewVersion || 0) !== Number(expectedReviewVersion)
+    Number(draft.reviewVersion || 0) !== Number(expectedReviewVersion)
   ) {
     const err = new Error('Stale reviewVersion');
     err.statusCode = 409;
@@ -110,8 +144,7 @@ function applyCreateDecisionPure({
     throw err;
   }
 
-  const existing = listProposalItems(proposal).find((x) => String(x.logicalId) === id);
-  if (existing) {
+  if (itemIndex.has(id)) {
     const err = new Error(`Proposal item already exists: ${id}`);
     err.statusCode = 409;
     err.errorCode = 'PROPOSAL_ITEM_ALREADY_EXISTS';
@@ -167,19 +200,24 @@ function applyCreateDecisionPure({
     createdByType: 'HUMAN',
   });
 
-  const next = JSON.parse(JSON.stringify(proposal));
-  next.generated = next.generated || {};
-  if (!next.generated[section] || typeof next.generated[section] !== 'object') {
-    next.generated[section] = { items: [] };
+  draft.generated = draft.generated || {};
+  if (!draft.generated[section] || typeof draft.generated[section] !== 'object') {
+    draft.generated[section] = { items: [] };
   }
-  if (!Array.isArray(next.generated[section].items)) {
-    next.generated[section].items = [];
+  if (!Array.isArray(draft.generated[section].items)) {
+    draft.generated[section].items = [];
   }
-  next.generated[section].items.push(newItem);
+  draft.generated[section].items.push(newItem);
+  itemIndex.set(id, {
+    section,
+    logicalId: id,
+    status: newItem.status,
+    blocking: section === 'functionalRequirements',
+    item: newItem,
+  });
 
-  next.review = next.review || { decisions: {}, locks: {}, summary: {} };
-  next.review.decisions = { ...(next.review.decisions || {}) };
-  next.review.decisions[id] = {
+  ensureDraftReview(draft);
+  draft.review.decisions[id] = {
     action: DECISION_CREATE,
     note: decision.note || null,
     resolution: decision.resolution || null,
@@ -189,8 +227,7 @@ function applyCreateDecisionPure({
     at: new Date().toISOString(),
     by: userId || null,
   };
-  next.reviewVersion = Number(next.reviewVersion || 0) + 1;
-  next.review.summary = computeReviewSummary(next);
+  draft.reviewVersion = Number(draft.reviewVersion || 0) + 1;
 
   const audit = {
     action: GATE1_AUDIT_ACTIONS.REVIEW_CREATED,
@@ -202,7 +239,6 @@ function applyCreateDecisionPure({
   };
 
   return {
-    proposal: next,
     newRevision,
     tipRevision: newRevision,
     audit,
@@ -238,13 +274,19 @@ function tipMapFromRevisions(revisions) {
  * Ensure baseline REV-001 for every proposal item missing a tip.
  * Pure + store.insertRevision; emits LEGACY_BASELINE_IMPORTED / AI baseline audits via callback list.
  */
-async function ensureBaselineRevisions({
+async function ensureBaselineRevisions({ store, ...args }) {
+  const baseline = buildBaselineRevisions(args);
+  await insertRevisionsInOrder(store, baseline.created);
+  return baseline;
+}
+
+/** In-memory baseline docs + audits for items missing a tip (no persistence). */
+function buildBaselineRevisions({
   pack,
   proposal,
   reviewId,
   userId,
   organizationId,
-  store,
   existingTips,
 }) {
   const items = listProposalItems(proposal);
@@ -279,7 +321,6 @@ async function ensureBaselineRevisions({
       createdBy: userId || null,
       createdByType: origin === ORIGIN_AI ? 'AI' : 'SYSTEM',
     });
-    await store.insertRevision(doc);
     tips.set(logicalId, doc);
     created.push(doc);
     audits.push({
@@ -297,12 +338,39 @@ async function ensureBaselineRevisions({
   return { tips, created, audits };
 }
 
+/** Fail-closed: a failed insert aborts the submit before any later write. */
+async function insertRevisionsInOrder(store, docs) {
+  if (!docs.length) return;
+  if (typeof store.insertRevisions === 'function') {
+    await store.insertRevisions(docs);
+    return;
+  }
+  for (const doc of docs) {
+    await store.insertRevision(doc);
+  }
+}
+
 /**
  * Apply one decision against tip map + proposal (returns next proposal + revision ops).
  * Does not persist — caller persists via store.
  */
-function applyOneDecisionPure({
-  proposal,
+function applyOneDecisionPure(args) {
+  const draft = cloneProposal(args.proposal);
+  const result = applyDecisionToDraft({
+    ...args,
+    draft,
+    itemIndex: buildItemIndex(draft),
+  });
+  draft.review.summary = computeReviewSummary(draft);
+  return { proposal: draft, ...result };
+}
+
+/**
+ * Mutates `draft` (+ `itemIndex` on create); caller owns cloning and summary recompute.
+ */
+function applyDecisionToDraft({
+  draft,
+  itemIndex,
   logicalId,
   decision,
   tips,
@@ -315,8 +383,9 @@ function applyOneDecisionPure({
 }) {
   const actionEarly = String(decision?.action || '').toLowerCase();
   if (actionEarly === DECISION_CREATE) {
-    return applyCreateDecisionPure({
-      proposal,
+    return applyCreateDecisionToDraft({
+      draft,
+      itemIndex,
       logicalId,
       decision,
       userId,
@@ -329,7 +398,7 @@ function applyOneDecisionPure({
 
   if (
     expectedReviewVersion != null &&
-    Number(proposal.reviewVersion || 0) !== Number(expectedReviewVersion)
+    Number(draft.reviewVersion || 0) !== Number(expectedReviewVersion)
   ) {
     const err = new Error('Stale reviewVersion');
     err.statusCode = 409;
@@ -337,8 +406,7 @@ function applyOneDecisionPure({
     throw err;
   }
 
-  const items = listProposalItems(proposal);
-  const row = items.find((x) => String(x.logicalId) === String(logicalId));
+  const row = itemIndex.get(String(logicalId));
   if (!row) {
     const err = new Error(`Unknown proposal item: ${logicalId}`);
     err.statusCode = 404;
@@ -385,16 +453,14 @@ function applyOneDecisionPure({
     toRevision = newRevision;
   }
 
-  const next = JSON.parse(JSON.stringify(proposal));
-  next.review = next.review || { decisions: {}, locks: {}, summary: {} };
-  next.review.decisions = { ...(next.review.decisions || {}) };
+  ensureDraftReview(draft);
 
   // Apply content edit onto generated items or Epic/Story rows (projection of tip content)
   if (action === DECISION_EDIT && decision.editedPayload && row.section) {
-    projectGeneratedEdit(next.generated, row.section, logicalId, decision.editedPayload);
+    projectGeneratedEdit(draft.generated, row.section, logicalId, decision.editedPayload);
   }
 
-  next.review.decisions[logicalId] = {
+  draft.review.decisions[logicalId] = {
     action,
     note: decision.note || null,
     resolution: decision.resolution || null,
@@ -403,8 +469,7 @@ function applyOneDecisionPure({
     at: new Date().toISOString(),
     by: userId || null,
   };
-  next.reviewVersion = Number(next.reviewVersion || 0) + 1;
-  next.review.summary = computeReviewSummary(next);
+  draft.reviewVersion = Number(draft.reviewVersion || 0) + 1;
 
   const auditAction = actionToAuditEvent(action);
   const audit = auditAction
@@ -418,7 +483,7 @@ function applyOneDecisionPure({
       }
     : null;
 
-  return { proposal: next, newRevision, tipRevision: toRevision, audit };
+  return { newRevision, tipRevision: toRevision, audit };
 }
 
 /**
@@ -442,7 +507,9 @@ function normalizeDecisionEntries(reviewDecisions) {
 
 /**
  * Core batch: baseline → decisions → updated proposal + revision inserts + audits.
- * Persistence via store; audit via recordGate1Audit callback.
+ * All decisions are validated in memory first, so a rejected decision persists nothing;
+ * revisions then audits are written in bulk (first submit touches every proposal item).
+ * Audit via recordGate1AuditBatch when provided, else recordGate1Audit per entry.
  */
 async function applyGate1DecisionBatch({
   pack,
@@ -455,6 +522,7 @@ async function applyGate1DecisionBatch({
   reviewId,
   store,
   recordGate1Audit,
+  recordGate1AuditBatch,
   requestId = '',
 }) {
   if (!store || typeof store.insertRevision !== 'function') {
@@ -463,42 +531,24 @@ async function applyGate1DecisionBatch({
     throw err;
   }
 
+  const packId = String(pack._id || pack.id || pack.packId);
   const existing =
-    typeof store.listTipsByPack === 'function'
-      ? await store.listTipsByPack(String(pack._id || pack.id || pack.packId))
-      : [];
-  let tips = tipMapFromRevisions(existing);
+    typeof store.listTipsByPack === 'function' ? await store.listTipsByPack(packId) : [];
 
-  const baseline = await ensureBaselineRevisions({
+  const baseline = buildBaselineRevisions({
     pack,
     proposal,
     reviewId,
     userId,
     organizationId,
-    store,
-    existingTips: tips,
+    existingTips: tipMapFromRevisions(existing),
   });
-  tips = baseline.tips;
+  const { tips } = baseline;
+  const pendingRevisions = [...baseline.created];
+  const pendingAudits = [...baseline.audits];
 
-  for (const a of baseline.audits) {
-    if (recordGate1Audit) {
-      await recordGate1Audit({
-        organizationId,
-        actorUserId: userId,
-        action: a.action,
-        reviewId,
-        packId: String(pack._id || pack.id || pack.packId),
-        logicalId: a.logicalId,
-        fromRevisionId: a.fromRevisionId,
-        toRevisionId: a.toRevisionId,
-        note: a.note,
-        snapshotId: resolveSnapshotId(pack),
-        requestId,
-      });
-    }
-  }
-
-  let nextProposal = proposal;
+  const nextProposal = cloneProposal(proposal);
+  const itemIndex = buildItemIndex(nextProposal);
   const entries = normalizeDecisionEntries(reviewDecisions);
   const expMap =
     expectedRevisionIds && typeof expectedRevisionIds === 'object'
@@ -510,8 +560,9 @@ async function applyGate1DecisionBatch({
 
   for (const { logicalId, decision } of entries) {
     if (!decision?.action) continue;
-    const result = applyOneDecisionPure({
-      proposal: nextProposal,
+    const result = applyDecisionToDraft({
+      draft: nextProposal,
+      itemIndex,
       logicalId,
       decision,
       tips,
@@ -523,32 +574,41 @@ async function applyGate1DecisionBatch({
       expectedReviewVersion: versionCas,
     });
     versionCas = null; // only first decision enforces session CAS
-    nextProposal = result.proposal;
     if (result.newRevision) {
-      await store.insertRevision(result.newRevision);
+      pendingRevisions.push(result.newRevision);
       tips.set(String(logicalId), result.newRevision);
     } else {
       tips.set(String(logicalId), result.tipRevision);
     }
-    if (result.audit && recordGate1Audit) {
-      await recordGate1Audit({
-        organizationId,
-        actorUserId: userId,
-        action: result.audit.action,
-        reviewId,
-        packId: String(pack._id || pack.id || pack.packId),
-        logicalId: result.audit.logicalId,
-        fromRevisionId: result.audit.fromRevisionId,
-        toRevisionId: result.audit.toRevisionId,
-        note: result.audit.note,
-        reasonCode: result.audit.reasonCode,
-        snapshotId: resolveSnapshotId(pack),
-        requestId,
-      });
+    if (result.audit) pendingAudits.push(result.audit);
+  }
+
+  await insertRevisionsInOrder(store, pendingRevisions);
+
+  const snapshotId = resolveSnapshotId(pack);
+  const auditEntries = pendingAudits.map((a) => ({
+    organizationId,
+    actorUserId: userId,
+    action: a.action,
+    reviewId,
+    packId,
+    logicalId: a.logicalId,
+    fromRevisionId: a.fromRevisionId,
+    toRevisionId: a.toRevisionId,
+    note: a.note,
+    reasonCode: a.reasonCode || null,
+    snapshotId,
+    requestId,
+  }));
+  if (recordGate1AuditBatch) {
+    await recordGate1AuditBatch(auditEntries);
+  } else if (recordGate1Audit) {
+    for (const entry of auditEntries) {
+      await recordGate1Audit(entry);
     }
   }
 
-  nextProposal.review = nextProposal.review || {};
+  ensureDraftReview(nextProposal);
   nextProposal.review.summary = computeReviewSummary(nextProposal);
 
   const tipRevisionByLogicalId = {};
@@ -615,6 +675,10 @@ function createMemoryRevisionStore() {
       rows.push(JSON.parse(JSON.stringify(doc)));
       return doc;
     },
+    async insertRevisions(docs) {
+      for (const doc of docs) rows.push(JSON.parse(JSON.stringify(doc)));
+      return docs;
+    },
     async listTipsByPack(packId) {
       return rows.filter((r) => String(r.packId) === String(packId));
     },
@@ -624,28 +688,37 @@ function createMemoryRevisionStore() {
 /**
  * Mongoose-backed store for ArtifactRevision (fail-closed insert).
  */
+function toArtifactRevisionRecord(doc) {
+  return {
+    revisionId: doc.revisionId,
+    organizationId: doc.organizationId,
+    projectId: doc.projectId || null,
+    packId: doc.packId,
+    reviewId: doc.reviewId || null,
+    artifactType: doc.artifactType,
+    logicalId: doc.logicalId,
+    section: doc.section || '',
+    revisionNo: doc.revisionNo,
+    parentRevisionId: doc.parentRevisionId || null,
+    origin: doc.origin,
+    content: doc.content,
+    contentHash: doc.contentHash,
+    snapshotId: doc.snapshotId || null,
+    createdBy: doc.createdBy || null,
+    createdByType: doc.createdByType || 'SYSTEM',
+  };
+}
+
 function createMongooseRevisionStore(ArtifactRevisionModel) {
   return {
     async insertRevision(doc) {
-      const created = await ArtifactRevisionModel.create({
-        revisionId: doc.revisionId,
-        organizationId: doc.organizationId,
-        projectId: doc.projectId || null,
-        packId: doc.packId,
-        reviewId: doc.reviewId || null,
-        artifactType: doc.artifactType,
-        logicalId: doc.logicalId,
-        section: doc.section || '',
-        revisionNo: doc.revisionNo,
-        parentRevisionId: doc.parentRevisionId || null,
-        origin: doc.origin,
-        content: doc.content,
-        contentHash: doc.contentHash,
-        snapshotId: doc.snapshotId || null,
-        createdBy: doc.createdBy || null,
-        createdByType: doc.createdByType || 'SYSTEM',
-      });
+      const created = await ArtifactRevisionModel.create(toArtifactRevisionRecord(doc));
       return created.toObject ? created.toObject() : created;
+    },
+    async insertRevisions(docs) {
+      return ArtifactRevisionModel.insertMany(docs.map(toArtifactRevisionRecord), {
+        ordered: true,
+      });
     },
     async listTipsByPack(packId) {
       // Latest revisionNo per logicalId
@@ -673,6 +746,7 @@ module.exports = {
   resolveSnapshotId,
   tipMapFromRevisions,
   ensureBaselineRevisions,
+  buildBaselineRevisions,
   applyOneDecisionPure,
   applyCreateDecisionPure,
   normalizeDecisionEntries,
