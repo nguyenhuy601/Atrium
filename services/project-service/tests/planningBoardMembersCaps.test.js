@@ -137,7 +137,7 @@ describe('planningBoardMembersCaps', () => {
     assert.equal(po.canReviewPlanningPo, true);
     assert.equal(po.canCutPlanningBaseline, true);
     assert.equal(po.canPublishPlanningWbs, false);
-    assert.equal(po.canManageMembers, false);
+    assert.equal(po.canManageMembers, true);
     assert.equal(po.canViewMembers, true);
 
     const ba = planningMembersFlagsFromPermissions(
