@@ -226,6 +226,8 @@ export default function ProjectHubShell({
   currentUserId = '',
   onNeedFullBoardCards = null,
   boardCardsReady = true,
+  boardCardsError = false,
+  onRetryBoardCards = null,
   /** Controlled module from suite menu (hub tab id). */
   activeModule = null,
   /** Hide internal tab bar when suite sidebar owns navigation. */
@@ -1394,6 +1396,8 @@ export default function ProjectHubShell({
             boardId={String(resolvedBoard?._id || boardId || '')}
             listActive={testCasesTabActive}
             boardCardsReady={boardCardsReady || !boardId}
+            boardCardsError={Boolean(boardId) && boardCardsError}
+            onRetryBoardCards={onRetryBoardCards}
             isDarkMode={isDarkMode}
             boardCards={cards}
             boardLists={lists}

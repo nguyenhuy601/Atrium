@@ -37,6 +37,12 @@ import {
   filterTestCasesForSuiteMode,
   resolveTestCaseSuiteMode,
 } from './testCaseSuiteScope';
+import { InlineBusy } from '../../../motion';
+
+const PREPARED_PAGE_SIZE = 5;
+/** Khớp chu kỳ worker QA (~5s) — dừng sau ~2 phút để không poll vô hạn với card không có TC. */
+const WORKER_POLL_INTERVAL_MS = 5000;
+const WORKER_POLL_MAX_ATTEMPTS = 24;
 
 /** apiClient returns response.data already ({ success, data }). */
 function unwrapPayload(res) {
@@ -102,6 +108,8 @@ export default function ProjectHubTestCasesPanel({
   projectId = '',
   listActive = true,
   boardCardsReady = true,
+  boardCardsError = false,
+  onRetryBoardCards = null,
   isDarkMode = false,
   canCreate = false,
   canExecute = false,
@@ -138,7 +146,9 @@ export default function ProjectHubTestCasesPanel({
   const [filter, setFilter] = useState('all');
   const [detailId, setDetailId] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
-  const [visibleCounts, setVisibleCounts] = useState({ prepared: 20, catalog: 20, queue: 20 });
+  const [visibleCounts, setVisibleCounts] = useState({ prepared: PREPARED_PAGE_SIZE, catalog: 20, queue: 20 });
+  const preparedScrollRef = useRef(null);
+  const preparedSentinelRef = useRef(null);
   const loadMoreOnScroll = (section, total) => (event) => {
     const element = event.currentTarget;
     if (element.scrollTop + element.clientHeight >= element.scrollHeight - 80) {
@@ -253,10 +263,28 @@ export default function ProjectHubTestCasesPanel({
     }
   }, [projectId]);
 
+  /**
+   * Background refresh: không bump seq (để không "nuốt" finally của loadList đang chạy)
+   * và không bật loading/lỗi — chỉ áp dữ liệu khi không có load mới hơn.
+   */
+  const refreshListSilently = useCallback(async () => {
+    const pid = String(projectId || '').trim();
+    if (!pid) return;
+    const seq = loadSeqRef.current;
+    try {
+      const res = await projectAPI.listTestCases(pid);
+      if (seq !== loadSeqRef.current) return;
+      setItems(unwrapList(res));
+    } catch {
+      // Giữ danh sách hiện có; lượt poll sau sẽ thử lại.
+    }
+  }, [projectId]);
+
   useEffect(() => {
     loadSeqRef.current += 1;
     setItems([]);
     setHasLoadedItems(false);
+    setVisibleCounts((previous) => ({ ...previous, prepared: PREPARED_PAGE_SIZE }));
   }, [projectId]);
 
   useEffect(() => {
@@ -291,6 +319,48 @@ export default function ProjectHubTestCasesPanel({
       return id && currentBoardIds.has(id) && !readyIds.has(id);
     });
   }, [liveItems, boardCards, workItemOptions]);
+
+  const hasMorePrepared = visibleCounts.prepared < preparedItems.length;
+
+  useEffect(() => {
+    if (!hasMorePrepared) return undefined;
+    const root = preparedScrollRef.current;
+    const target = preparedSentinelRef.current;
+    if (!root || !target) return undefined;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        setVisibleCounts((previous) => ({
+          ...previous,
+          prepared: Math.min(previous.prepared + PREPARED_PAGE_SIZE, preparedItems.length),
+        }));
+      },
+      { root, rootMargin: '40px', threshold: 0 }
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [hasMorePrepared, preparedItems.length, visibleCounts.prepared]);
+
+  /** Card đã vào QA nhưng worker (tick ~5s, 1 card/lượt) chưa sinh TC. */
+  const isAwaitingWorkerCases = useMemo(() => {
+    if (isOutputMode || !hasLoadedItems || workItemOptions.length === 0) return false;
+    const linkedIds = new Set(liveItems.map((row) => String(row?.workItemId || '').trim()));
+    return workItemOptions.some((option) => !linkedIds.has(option.id));
+  }, [isOutputMode, hasLoadedItems, workItemOptions, liveItems]);
+
+  useEffect(() => {
+    if (!listActive || !isAwaitingWorkerCases) return undefined;
+    let attempts = 0;
+    const timer = setInterval(() => {
+      attempts += 1;
+      if (attempts > WORKER_POLL_MAX_ATTEMPTS) {
+        clearInterval(timer);
+        return;
+      }
+      void refreshListSilently();
+    }, WORKER_POLL_INTERVAL_MS);
+    return () => clearInterval(timer);
+  }, [listActive, isAwaitingWorkerCases, refreshListSilently]);
 
   const counts = useMemo(() => {
     const source = isOutputMode ? liveItems : queueSource;
@@ -880,7 +950,7 @@ export default function ProjectHubTestCasesPanel({
 
           <section className={`${sectionShell} order-1 min-w-0 overflow-hidden`}>
             <h4 className={`${sectionHead} text-xs font-semibold ${titleCls}`}>Đã chuẩn bị ({preparedItems.length})</h4>
-            <div className="scrollbar-overlay max-h-[55vh] space-y-1 overflow-y-auto p-3 xl:max-h-[62vh]" onScroll={loadMoreOnScroll('prepared', preparedItems.length)}>
+            <div ref={preparedScrollRef} className="scrollbar-overlay max-h-[55vh] space-y-1 overflow-y-auto p-3 xl:max-h-[62vh]">
               {preparedItems.length === 0 ? <p className={`py-6 text-center text-sm ${muted}`}>Chưa có ca kiểm thử được chuẩn bị.</p> : null}
               {preparedItems.slice(0, visibleCounts.prepared).map((row) => {
                 const card = boardCards.find((item) => String(item._id || item.id) === String(row.workItemId));
@@ -892,11 +962,11 @@ export default function ProjectHubTestCasesPanel({
                   </button>
                 );
               })}
-              {preparedItems.length > visibleCounts.prepared ? (
-                <button type="button" className="mt-3 w-full rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary"
-                  onClick={() => setVisibleCounts((previous) => ({ ...previous, prepared: previous.prepared + 20 }))}>
-                  Xem thêm
-                </button>
+              {hasMorePrepared ? (
+                <div ref={preparedSentinelRef} className={`flex items-center justify-center gap-2 py-3 text-xs ${muted}`}>
+                  <InlineBusy label={t('common.loading')} />
+                  <span>{t('common.loading')}</span>
+                </div>
               ) : null}
             </div>
           </section>
@@ -914,6 +984,12 @@ export default function ProjectHubTestCasesPanel({
           <div className="scrollbar-overlay max-h-[55vh] overflow-y-auto px-3.5 py-3 xl:max-h-[62vh]" onScroll={loadMoreOnScroll('queue', queueCardGroups.length)}>
             {loading && items.length === 0 ? (
               <QueryStateView loading loadingClassName="py-6" skeletonLines={4} />
+            ) : !boardCardsReady && boardCardsError ? (
+              <AdminLoadErrorState
+                className="mx-auto w-full max-w-sm py-6"
+                message={t('taskBoard.loadBoardDetailFail')}
+                onRetry={typeof onRetryBoardCards === 'function' ? onRetryBoardCards : undefined}
+              />
             ) : !boardCardsReady ? (
               <QueryStateView loading loadingClassName="py-6" skeletonLines={4} />
             ) : workItemOptions.length === 0 ? (

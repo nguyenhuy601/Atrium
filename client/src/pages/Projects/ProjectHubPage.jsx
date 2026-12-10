@@ -41,6 +41,10 @@ import { isHoursSoftWarning } from '../../utils/hoursSoftWarning';
 import useTaskWorkspaceScope from '../../hooks/useTaskWorkspaceScope';
 import { fetchOrgProjectsList } from '../../hooks/useOrgProjectsList';
 
+/** Keys theo `normalizeProjectModule` (kebab-case), không phải hub tab camelCase. */
+const TEST_CASE_MODULES = new Set(['test-cases', 'output-test-cases']);
+const FULL_CARD_MODULES = new Set(['board', 'list', 'timeline', 'planning', ...TEST_CASE_MODULES]);
+
 function hubErrorStatus(err) {
   return Number(err?.response?.status || err?.status || 0) || 0;
 }
@@ -254,25 +258,13 @@ export default function ProjectHubPage({
   }, [orgId, projectId, queryClient, applyBoardPickerList, t]);
 
   /** Board/list/timeline/planning: full cards ngay 1 request; overview: lists-first rồi escalate. */
-  const moduleWantsFullCards =
-    currentModule === 'board' ||
-    currentModule === 'list' ||
-    currentModule === 'timeline' ||
-    currentModule === 'planning' ||
-    currentModule === 'testCases' ||
-    currentModule === 'outputTestCases';
+  const moduleWantsFullCards = FULL_CARD_MODULES.has(currentModule);
+  const isTestCasesModule = TEST_CASE_MODULES.has(currentModule);
   const [wantFullBoardCards, setWantFullBoardCards] = useState(() => moduleWantsFullCards);
 
   useEffect(() => {
-    setWantFullBoardCards(
-      currentModule === 'board' ||
-        currentModule === 'list' ||
-        currentModule === 'timeline' ||
-        currentModule === 'planning' ||
-        currentModule === 'testCases' ||
-        currentModule === 'outputTestCases'
-    );
-  }, [projectId, selectedTaskBoardId, currentModule]);
+    setWantFullBoardCards(moduleWantsFullCards);
+  }, [projectId, selectedTaskBoardId, moduleWantsFullCards]);
 
   const needListsSkeleton = Boolean(selectedTaskBoardId) && currentModule === 'overview';
   const boardDetailEnabled =
@@ -284,12 +276,11 @@ export default function ProjectHubPage({
   });
 
   useEffect(() => {
-    if (!selectedTaskBoardId || !wantFullBoardCards ||
-        !['testCases', 'outputTestCases'].includes(currentModule)) return;
+    if (!selectedTaskBoardId || !wantFullBoardCards || !isTestCasesModule) return;
     void queryClient.invalidateQueries({
       queryKey: queryKeys.projectHub.boardDetail(String(selectedTaskBoardId), 'full'),
     });
-  }, [currentModule, selectedTaskBoardId, wantFullBoardCards, queryClient]);
+  }, [isTestCasesModule, selectedTaskBoardId, wantFullBoardCards, queryClient]);
 
   const taskBoardDetail = boardDetailQuery.data ?? null;
   const loadingTaskBoardDetail =
@@ -299,6 +290,15 @@ export default function ProjectHubPage({
     wantFullBoardCards &&
     !boardDetailQuery.isPending &&
     Boolean(taskBoardDetail);
+  const fullBoardCardsFailed =
+    Boolean(selectedTaskBoardId) &&
+    wantFullBoardCards &&
+    boardDetailQuery.isError &&
+    !taskBoardDetail &&
+    !boardDetailQuery.isFetching;
+  const retryBoardDetail = useCallback(() => {
+    void boardDetailQuery.refetch();
+  }, [boardDetailQuery]);
 
   useEffect(() => {
     if (!boardDetailQuery.isError) return;
@@ -798,6 +798,8 @@ export default function ProjectHubPage({
         apiCtx={apiCtx}
         onRefresh={refreshTaskBoardView}
         boardCardsReady={fullBoardCardsReady}
+        boardCardsError={fullBoardCardsFailed}
+        onRetryBoardCards={retryBoardDetail}
         onNeedFullBoardCards={() => setWantFullBoardCards(true)}
         onUpdateCard={handleUpdateBoardCard}
         onPatchBoardCards={applyBoardCardsPatch}
