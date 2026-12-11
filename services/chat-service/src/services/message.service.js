@@ -8,6 +8,7 @@ const {
   recordLazyMigrate,
 } = require('@enterprise/shared');
 const { mongoose } = mongo;
+const { dashboardDayCounts } = require('@enterprise/shared/utils/dashboardDateRange');
 const Message = require('../models/Message');
 const Conversation = require('../models/Conversation');
 const { invalidateSignedReadCacheForStoragePath } = require('../utils/attachSignedReadUrls');
@@ -260,6 +261,21 @@ class MessageService {
     } catch (error) {
       throw toServiceError('countIncomingMessagesInRange', error);
     }
+  }
+
+  async countSentMessagesByDay(userId, { start, end, timeZone }) {
+    await ensureMongoReady();
+    return Message.aggregate([
+      {
+        $match: {
+          senderId: new mongoose.Types.ObjectId(String(userId)),
+          createdAt: { $gte: start, $lt: end },
+          isDeleted: { $ne: true },
+          isRecalled: { $ne: true },
+        },
+      },
+      dashboardDayCounts('$createdAt', timeZone),
+    ]);
   }
 
   /** Số tin chưa đọc (gửi đến user). */

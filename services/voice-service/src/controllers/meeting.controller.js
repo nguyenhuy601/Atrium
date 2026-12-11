@@ -2,6 +2,7 @@ const mongoose = require('../db');
 const meetingService = require('../services/meeting.service');
 const Meeting = require('../models/Meeting');
 const { logger } = require('@enterprise/shared');
+const { parseDashboardDateRange } = require('@enterprise/shared/utils/dashboardDateRange');
 const { sendServiceError } = require('../middlewares/sendServiceError');
 const {
   resolveCompanyAdminLevel,
@@ -319,6 +320,12 @@ class MeetingController {
   async getMeetings(req, res) {
     try {
       const { serverId, organizationId, status, page, limit, startFrom, startTo, mine } = req.query;
+      const range = req.query.groupBy === 'day'
+        ? parseDashboardDateRange({ from: startFrom, to: startTo, timeZone: req.query.timeZone })
+        : null;
+      if (req.query.groupBy === 'day' && !range) {
+        return res.status(400).json({ success: false, message: 'Invalid dashboard date range' });
+      }
       const { page: pageNum, limit: pageLimit } = clampMeetingListPaging({ page, limit });
       const mineFlag = String(mine || '').toLowerCase();
       const isMineList = mineFlag === '1' || mineFlag === 'true';
@@ -387,7 +394,7 @@ class MeetingController {
           });
         }
         const maxMs = 180 * 24 * 60 * 60 * 1000;
-        if (to.getTime() - from.getTime() > maxMs) {
+        if (!range && to.getTime() - from.getTime() > maxMs) {
           return res.status(400).json({
             success: false,
             message: 'startTime range cannot exceed 180 days',
@@ -412,7 +419,7 @@ class MeetingController {
         const userOid = new mongoose.Types.ObjectId(uidStr);
 
         filter.$or = [{ hostId: userOid }, { 'participants.userId': userOid }];
-        filter.startTime = { $gte: from, $lte: to };
+        filter.startTime = range ? { $gte: from, $lt: to } : { $gte: from, $lte: to };
         if (status) {
           filter.status = status;
         } else {
@@ -442,6 +449,11 @@ class MeetingController {
             logger.info('[meeting] list scope', { scope: listScope.scope, organizationId: String(filter.organizationId) });
           }
         }
+      }
+
+      if (range) {
+        const data = await meetingService.getDashboardMeetings(filter, range.timeZone);
+        return res.json({ success: true, data });
       }
 
       if (isMineList) {

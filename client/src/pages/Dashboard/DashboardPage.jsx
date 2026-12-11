@@ -20,10 +20,11 @@ import ShellWaveBackdrop from '../../components/Layout/ShellWaveBackdrop';
 import { GlassCard, GradientButton, Modal } from '../../components/Shared';
 import CommunicateOverviewView from '../../components/Dashboard/CommunicateOverviewView';
 import DashboardFigmaView from '../../components/Dashboard/DashboardFigmaView';
+import DashboardPeriodFilter from '../../components/Dashboard/DashboardPeriodFilter';
 import PersonalOverviewView from '../../components/Dashboard/PersonalOverviewView';
 import {
-  buildProductivity30D,
-  buildProductivityTrends,
+  buildDashboardActivitySeries,
+  buildDashboardRange,
   getInitials,
   hashColorForSeed,
   METRIC_COLOR_MAP,
@@ -34,7 +35,6 @@ import useUiRole from '../../hooks/useUiRole';
 import { useSocket } from '../../context/SocketContext';
 import { useTheme } from '../../context/ThemeContext';
 import api from '../../services/api';
-import { meetingAPI } from '../../services/api/meetingAPI';
 import {
   taskAPI,
   unwrapTaskApiPayload,
@@ -245,6 +245,7 @@ function DashboardPage({
   const [showNewProjectModal, setShowNewProjectModal] = useState(false);
   const [showWelcome, setShowWelcome] = useState(false);
   const [quickNavOpen, setQuickNavOpen] = useState(false);
+  const [period, setPeriod] = useState('month');
   /** Tăng khi đổi danh sách bạn / lời mời để refetch metrics */
   const [metricsTick, setMetricsTick] = useState(0);
   const [metrics, setMetrics] = useState({
@@ -254,9 +255,7 @@ function DashboardPage({
     pendingCount: 0,
     unread: 0,
     taskDone: null,
-    activeVoiceMeetings: null,
     pendingApprovals: null,
-    communicationCount: null,
     totalMembers: null,
     onTimeRate: null,
     avgResponseMinutes: null,
@@ -272,8 +271,6 @@ function DashboardPage({
     organizationRoleKeys: [],
     overdueItems: [],
   });
-  /** Cuộc họp sắp tới (từ GET /api/meetings + startFrom/startTo) */
-  const [upcomingMeetings, setUpcomingMeetings] = useState([]);
   const [workspaceEntries, setWorkspaceEntries] = useState([]);
   /** Map yyyy-mm-dd -> { tasks, messages } để heatmap đóng góp theo năm */
   const [activityDailyMap, setActivityDailyMap] = useState({});
@@ -308,7 +305,40 @@ function DashboardPage({
 
   const queryClient = useQueryClient();
   const orgsQuery = useOrganizationsMy({ enabled: communicateEnabled });
-  const summaryQuery = useDashboardSummary({ enabled: communicateEnabled });
+  const periodRange = buildDashboardRange(period);
+  const { from: periodFrom, to: periodTo } = periodRange;
+  const periodKey = `${periodFrom}/${periodTo}`;
+  const summaryQuery = useDashboardSummary({ enabled: communicateEnabled, range: periodRange });
+  const periodLoading = summaryQuery.isPending || metrics.periodKey !== periodKey;
+  const localEvents = useMemo(
+    () => loadLocalCalendarEventsForRange({
+      start: new Date(periodFrom),
+      end: new Date(Date.parse(periodTo) - 1),
+    }),
+    [periodFrom, periodTo]
+  );
+  const meetingsDaily = summaryQuery.data?.meetingsDaily;
+  const sumDaily = (rows) => Array.isArray(rows)
+    ? rows.reduce((sum, row) => sum + (Number(row.count) || 0), 0)
+    : null;
+  const meetingCount = sumDaily(meetingsDaily);
+  const messageCount = sumDaily(summaryQuery.data?.messagesDaily);
+  const upcomingMeetings = useMemo(() => {
+    const now = Date.now();
+    const remote = (summaryQuery.data?.upcomingMeetings || []).map((meeting) => ({
+      ...meeting,
+      title: meeting.title || t('dashboard.meetingFallback'),
+      attendees: Number(meeting.participants) || 1,
+      time: new Date(meeting.startTime).toLocaleTimeString(locale === 'en' ? 'en-US' : 'vi-VN', {
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+    }));
+    return [...remote, ...localEvents]
+      .filter((meeting) => Date.parse(meeting.startTime) >= now)
+      .sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime))
+      .slice(0, 8);
+  }, [summaryQuery.data?.upcomingMeetings, localEvents, locale, t]);
   const notificationsQuery = useNotificationsPreview({
     limit: 8,
     enabled: communicateEnabled,
@@ -384,20 +414,11 @@ function DashboardPage({
   useEffect(() => {
     if (isMeScope) return undefined;
 
-    /** Chỉ refresh list thông báo / messages — không refetch dashboard/me (tránh double TTFB). */
     const softRefreshNotifySurfaces = () => {
       refetchNotifications?.();
+      void refetchSummary({ cancelRefetch: false });
       void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.messagesSummary() });
       setMetricsTick((v) => v + 1);
-    };
-
-    const handleUnreadUpdated = (payload = {}) => {
-      const scope = String(payload.scope || 'personal').toLowerCase();
-      const next = Number(payload.count);
-      if (scope === 'personal' && Number.isFinite(next)) {
-        setMetrics((prev) => ({ ...prev, unread: Math.max(0, next) }));
-      }
-      softRefreshNotifySurfaces();
     };
 
     const notificationEvents = [
@@ -410,15 +431,15 @@ function DashboardPage({
       'notification:deleted_read_all',
     ];
     notificationEvents.forEach((ev) => on(ev, softRefreshNotifySurfaces));
-    on('notification:unread_updated', handleUnreadUpdated);
+    on('notification:unread_updated', softRefreshNotifySurfaces);
     window.addEventListener(NOTIFICATIONS_REFRESH_EVENT, softRefreshNotifySurfaces);
 
     return () => {
       notificationEvents.forEach((ev) => off(ev, softRefreshNotifySurfaces));
-      off('notification:unread_updated', handleUnreadUpdated);
+      off('notification:unread_updated', softRefreshNotifySurfaces);
       window.removeEventListener(NOTIFICATIONS_REFRESH_EVENT, softRefreshNotifySurfaces);
     };
-  }, [isMeScope, on, off, queryClient, refetchNotifications]);
+  }, [isMeScope, on, off, queryClient, refetchNotifications, refetchSummary]);
 
   const displayName =
     user?.fullName ||
@@ -482,17 +503,15 @@ function DashboardPage({
           .map((org) => String(org?._id || org?.id || '').trim())
           .filter(isValidObjectId);
 
-        const taskDone = summary?.taskDone ?? (orgIds.length === 0 ? 0 : null);
-        const overdue = Number.isFinite(Number(summary?.overdue)) ? Number(summary.overdue) : null;
-        const dueThisWeek = Number.isFinite(Number(summary?.dueThisWeek))
-          ? Number(summary.dueThisWeek)
-          : null;
-        const myOpen = Number.isFinite(Number(summary?.myOpen)) ? Number(summary.myOpen) : null;
-        const myOverdue = Number.isFinite(Number(summary?.myOverdue)) ? Number(summary.myOverdue) : null;
-        const myDueThisWeek = Number.isFinite(Number(summary?.myDueThisWeek))
-          ? Number(summary.myDueThisWeek)
-          : null;
-        const openCount = Number.isFinite(Number(summary?.openCount)) ? Number(summary.openCount) : null;
+        const tasksAvailable = summary && (!summary.partial?.tasks || (summary.orgCount === 0 && !summary.partial?.organizations));
+        const taskCount = (key) => tasksAvailable ? (summary[key] ?? 0) : null;
+        const taskDone = taskCount('taskDone');
+        const overdue = taskCount('overdue');
+        const dueThisWeek = taskCount('dueThisWeek');
+        const myOpen = taskCount('myOpen');
+        const myOverdue = taskCount('myOverdue');
+        const myDueThisWeek = taskCount('myDueThisWeek');
+        const openCount = taskCount('openCount');
         const boards = Array.isArray(summary?.boards) ? summary.boards : [];
         const overdueItems = Array.isArray(summary?.overdueItems) ? summary.overdueItems : [];
         const membershipRole = summary?.membershipRole || orgList[0]?.myRole || orgList[0]?.role || null;
@@ -525,89 +544,8 @@ function DashboardPage({
           summary?.activeMembersTotal ??
           (orgIds.length ? totalMembersFromOrgs : null);
 
-        let activeVoiceMeetings = summary?.activeVoiceMeetings ?? null;
-        if (activeVoiceMeetings == null && summary?.upcomingMeetings == null) {
-          const activeMeetingRes = await meetingAPI
-            .getMeetings({ status: 'active', limit: 50 })
-            .catch(() => null);
-          const activeBody = activeMeetingRes?.data ?? activeMeetingRes;
-          const activeInner = activeBody?.data ?? activeBody;
-          const activeRows = activeInner?.meetings ?? activeInner?.data?.meetings ?? activeInner?.items;
-          activeVoiceMeetings = Array.isArray(activeRows) ? activeRows.length : 0;
-        } else if (activeVoiceMeetings == null) {
-          activeVoiceMeetings = 0;
-        }
-
-        let meetingsUi = [];
-        // BFF luôn trả upcomingMeetings (có thể []); không fallback GET /meetings khi đã có mảng
-        const summaryHasMeetingsField = Array.isArray(summary?.upcomingMeetings);
-        const summaryMeetings = summaryHasMeetingsField ? summary.upcomingMeetings : [];
-        if (summaryHasMeetingsField) {
-          meetingsUi = summaryMeetings.map((m) => {
-            const startDt = m.startTime ? new Date(m.startTime) : null;
-            const timeStr =
-              startDt && !Number.isNaN(startDt.getTime())
-                ? startDt.toLocaleTimeString(locale === 'en' ? 'en-US' : 'vi-VN', {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })
-                : '—';
-            return {
-              id: m.id || m._id,
-              title: m.title || t('dashboard.meetingFallback'),
-              time: timeStr,
-              attendees: Number(m.participants) || 1,
-              startTime: m.startTime,
-            };
-          });
-        } else {
-          const startFrom = new Date();
-          const startTo = new Date(startFrom.getTime() + 7 * 24 * 60 * 60 * 1000);
-          const meetingRes = await meetingAPI
-            .getMeetings({
-              startFrom: startFrom.toISOString(),
-              startTo: startTo.toISOString(),
-              limit: 8,
-            })
-            .catch(() => null);
-          if (meetingRes) {
-            const body = meetingRes?.data ?? meetingRes;
-            const inner = body?.data ?? body;
-            const meetings = inner?.meetings ?? inner?.data?.meetings;
-            if (Array.isArray(meetings)) {
-              meetingsUi = meetings.slice(0, 5).map((m) => {
-                const startDt = m.startTime ? new Date(m.startTime) : null;
-                const timeStr =
-                  startDt && !Number.isNaN(startDt.getTime())
-                    ? startDt.toLocaleTimeString(locale === 'en' ? 'en-US' : 'vi-VN', {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })
-                    : '—';
-                const parts = Array.isArray(m.participants) ? m.participants.length : 0;
-                return {
-                  id: m._id,
-                  title: m.title || t('dashboard.meetingFallback'),
-                  time: timeStr,
-                  attendees: parts || 1,
-                  startTime: m.startTime,
-                };
-              });
-            }
-          }
-        }
-        const startFrom = new Date();
-        startFrom.setHours(0, 0, 0, 0);
-        const startTo = new Date(startFrom.getTime() + 7 * 24 * 60 * 60 * 1000);
-        const localUpcoming = loadLocalCalendarEventsForRange({ start: startFrom, end: startTo });
-        const mergedUpcoming = [...meetingsUi, ...localUpcoming]
-          .sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime())
-          .slice(0, 8);
-        setUpcomingMeetings(mergedUpcoming);
-
         const pendingApprovals = summary?.pendingApprovals ?? 0;
-        const unread =
-          summary?.unread ?? (Number(notificationsQuery.data?.unreadCount) || 0);
+        const unread = summary?.unread ?? null;
         const notifRows = Array.isArray(notificationsQuery.data?.notifications)
           ? notificationsQuery.data.notifications
           : [];
@@ -702,7 +640,6 @@ function DashboardPage({
           if (key) daily[key] = { tasks: daily[key]?.tasks || 0, messages: (daily[key]?.messages || 0) + 1 };
         });
         const avgResponseMinutes = null;
-        const communicationCount = (Number(unread) || 0) + mergedUpcoming.length;
 
         const dmLatestByPeer = new Map();
         const makePreview = (msg) =>
@@ -717,7 +654,7 @@ function DashboardPage({
           const peerId = senderId === mySide ? receiverId : senderId;
           if (!peerId) return;
           const ts = new Date(msg?.createdAt).getTime();
-          if (!Number.isFinite(ts)) return;
+          if (!Number.isFinite(ts) || ts < Date.parse(periodFrom) || ts >= Date.parse(periodTo)) return;
           const prev = dmLatestByPeer.get(peerId);
           if (!prev || ts > prev.ts) {
             const senderObj = msg?.senderId && typeof msg.senderId === 'object' ? msg.senderId : null;
@@ -753,14 +690,14 @@ function DashboardPage({
         if (!cancelled) {
           setMetrics({
             loading: false,
+            periodKey,
             orgCount,
             friendsTotal,
             pendingCount: 0,
             unread,
+            notificationCount: summary?.notificationCount ?? null,
             taskDone,
-            activeVoiceMeetings,
             pendingApprovals,
-            communicationCount,
             totalMembers,
             onTimeRate,
             avgResponseMinutes,
@@ -782,9 +719,8 @@ function DashboardPage({
         }
       } catch {
         if (!cancelled) {
-          setMetrics((m) => ({ ...m, loading: false }));
+          setMetrics((m) => ({ ...m, loading: false, periodKey }));
           setWorkspaceEntries([]);
-          setUpcomingMeetings([]);
           setActivityDailyMap({});
           setRecentDmContacts([]);
           setRecentNotifications([]);
@@ -807,6 +743,9 @@ function DashboardPage({
     notificationsQuery.data,
     messagesSummaryQuery.data,
     company,
+    periodKey,
+    periodFrom,
+    periodTo,
   ]);
 
   const { isDarkMode } = useTheme();
@@ -942,13 +881,13 @@ function DashboardPage({
     projectsLoading: dashOrgProjectsLoading,
   });
   const enrichedOverdueItems = useMemo(() => {
-    if (!showWorkAnalytics) return [];
+    if (!showWorkAnalytics || periodLoading) return [];
     return enrichOverdueItems(metrics.overdueItems || [], enrichedBoardHealth, dashOrgProjects);
-  }, [showWorkAnalytics, metrics.overdueItems, enrichedBoardHealth, dashOrgProjects]);
+  }, [showWorkAnalytics, periodLoading, metrics.overdueItems, enrichedBoardHealth, dashOrgProjects]);
 
   const stats = useMemo(() => {
     const fmt = (n) => {
-      if (metrics.loading) return '…';
+      if (periodLoading) return '…';
       if (n == null || n === '') return '—';
       return String(n);
     };
@@ -961,22 +900,22 @@ function DashboardPage({
     const unreadCard = card({
       key: 'notify',
       label: t('dashboard.statNotify'),
-      value: fmt(metrics.unread),
-      detail: metrics.loading ? loadingDetail : t('dashboard.detailUnread'),
+      value: fmt(metrics.notificationCount),
+      detail: periodLoading ? loadingDetail : t('dashboard.period.notificationDetail'),
       drilldown: {
         nguon: t('dashboard.drilldownSourceNotifyApi'),
         chuaDoc: metrics.unread,
       },
     });
-    const friendsCard = card({
-      key: 'friends',
-      label: t('dashboard.statFriends'),
-      value: fmt(metrics.friendsTotal),
-      detail: metrics.loading ? loadingDetail : t('friendChat.dmSubtitle'),
-      drilldown: {
-        nguon: t('dashboard.drilldownSourceFriendsApi'),
-        soBan: metrics.friendsTotal ?? '—',
-      },
+    const meetingsCard = card({
+      key: 'meetings',
+      label: t('dashboard.period.meetings'),
+      value: fmt(meetingCount),
+    });
+    const messagesCard = card({
+      key: 'messages',
+      label: t('dashboard.period.sentMessages'),
+      value: fmt(messageCount),
     });
     const myOpenCard = card({
       key: 'myOpen',
@@ -1024,33 +963,17 @@ function DashboardPage({
       detail: metrics.loading ? loadingDetail : t('dashboard.detailOpenCount'),
       drilldown: { nguon: t('dashboard.drilldownSourceTasksApi'), done: metrics.openCount ?? '—' },
     });
-    const membersCard = card({
-      key: 'personnel',
-      label: t('dashboard.statActivePersonnel'),
-      value: fmt(metrics.totalMembers),
-      detail: metrics.loading
-        ? loadingDetail
-        : t('dashboard.ofTotalPeople', { n: metrics.totalMembers ?? 0 }),
-      drilldown: { nguon: t('dashboard.drilldownSourceOrgApi'), soToChuc: metrics.orgCount ?? '—' },
-    });
-
     if (dashPersona === 'guest' || dashPersona === 'personal') {
-      return [friendsCard, unreadCard];
+      return [messagesCard, meetingsCard, unreadCard];
     }
-    if (dashPersona === 'hr') {
-      return [membersCard, orgOverdueCard, unreadCard, friendsCard];
-    }
-    if (dashPersona === 'owner') {
-      return [orgOverdueCard, doneCard, openCard, membersCard];
-    }
-    if (dashPersona === 'admin') {
-      return [orgOverdueCard, membersCard, unreadCard, openCard];
+    if (dashPersona === 'hr' || dashPersona === 'admin' || dashPersona === 'owner') {
+      return [orgOverdueCard, openCard, doneCard, unreadCard];
     }
     if (dashPersona === 'manager') {
       return [orgOverdueCard, dueWeekCard, doneCard, unreadCard];
     }
     return [myOpenCard, myOverdueCard, dueWeekCard, unreadCard];
-  }, [metrics, t, dashPersona]);
+  }, [metrics, t, dashPersona, periodLoading, meetingCount, messageCount]);
 
   const enterpriseStats = stats;
 
@@ -1123,58 +1046,48 @@ function DashboardPage({
         ? t('dashboard.greetingShortAfternoon')
         : t('dashboard.greetingShortEvening');
 
-  const meetingsDailyMap = useMemo(() => {
-    const map = {};
-    upcomingMeetings.forEach((m) => {
-      const key = dayKeyFromDate(m.startTime || m.startAt || m.date);
-      if (!key) return;
-      map[key] = (map[key] || 0) + 1;
-    });
-    return map;
-  }, [upcomingMeetings]);
-
-  const productivity30d = useMemo(
-    () => buildProductivity30D(activityDailyMap, locale, meetingsDailyMap),
-    [activityDailyMap, locale, meetingsDailyMap]
+  const activitySeries = useMemo(
+    () => buildDashboardActivitySeries(
+      { from: periodFrom, to: periodTo },
+      period,
+      locale,
+      summaryQuery.data?.messagesDaily,
+      meetingsDaily
+    ),
+    [periodFrom, periodTo, period, locale, summaryQuery.data?.messagesDaily, meetingsDaily]
   );
-
-  const productivityTrends = useMemo(
-    () => buildProductivityTrends(productivity30d),
-    [productivity30d]
-  );
-
   const performanceStats = useMemo(() => {
-    const open = Math.max(Number(metrics.openCount) || 0, Number(metrics.overdue) || 0, 1);
-    const mineOpen = Math.max(Number(metrics.myOpen) || 0, Number(metrics.myOverdue) || 0, 1);
     const showOrg = dashPersonaShowsOrgHealth(dashPersona);
+    if (periodLoading || metrics.openCount == null) return [];
     return [
       {
         label: showOrg ? t('dashboard.statOrgOverdue') : t('dashboard.statMyOverdue'),
         value: showOrg ? Number(metrics.overdue) || 0 : Number(metrics.myOverdue) || 0,
-        target: showOrg ? open : mineOpen,
+        target: showOrg ? metrics.openCount : metrics.myOpen,
         color: '#EF4444',
         icon: Timer,
       },
       {
         label: t('dashboard.statMyDueWeek'),
         value: Number(metrics.myDueThisWeek) || 0,
-        target: Math.max(Number(metrics.myOpen) || 0, Number(metrics.myDueThisWeek) || 0, 1),
+        target: metrics.myOpen,
         color: '#F59E0B',
         icon: CheckCircle2,
       },
       {
         label: t('dashboard.perfTasksDone'),
         value: metrics.taskDone == null ? 0 : Number(metrics.taskDone) || 0,
-        target: Math.max(Number(metrics.taskDone) || 0, 20),
+        target: metrics.taskDone + metrics.openCount,
         unit: '',
         color: '#06B6D4',
         icon: TrendingUp,
       },
     ];
-  }, [metrics, dashPersona, t]);
+  }, [metrics, dashPersona, periodLoading, t]);
 
   const aiInsights = useMemo(() => {
     const lines = [];
+    if (periodLoading) return [t('dashboard.loading')];
     if (metrics.pendingApprovals > 0) {
       lines.push(t('dashboard.insightPendingApprovals', { n: metrics.pendingApprovals }));
     }
@@ -1196,11 +1109,12 @@ function DashboardPage({
     metrics.unread,
     metrics.taskDone,
     upcomingMeetings,
+    periodLoading,
     t,
   ]);
 
   const heroStats = useMemo(() => {
-    const fmt = (n) => (metrics.loading ? '…' : n == null ? '—' : String(n));
+    const fmt = (n) => (periodLoading ? '…' : n == null ? '—' : String(n));
     return [
       {
         label: t('dashboard.statMyOpen'),
@@ -1217,14 +1131,14 @@ function DashboardPage({
         tone: 'danger',
       },
       {
-        label: t('dashboard.heroMeetingsWeek'),
+        label: t('dashboard.period.meetings'),
         shortLabel: t('dashboard.heroMeetingsWeekShort'),
-        value: fmt(upcomingMeetings.length),
+        value: fmt(meetingCount),
         icon: Zap,
         tone: 'primary',
       },
     ];
-  }, [metrics.loading, metrics.myOpen, metrics.myOverdue, upcomingMeetings.length, t]);
+  }, [periodLoading, metrics.myOpen, metrics.myOverdue, meetingCount, t]);
 
   const quickNavItems = useMemo(
     () => [
@@ -1249,16 +1163,14 @@ function DashboardPage({
         icon: Mic,
         path: '/communicate/voice',
         color: '#F59E0B',
-        desc: t('dashboard.quickNavDescLiveRooms', {
-          n: upcomingMeetings.filter((m) => m.soon).length || upcomingMeetings.length,
-        }),
+        desc: t('dashboard.period.meetings'),
       },
       {
         label: t('dashboard.quickNavCalendar'),
         icon: Calendar,
         path: '/me/calendar',
         color: '#10B981',
-        desc: t('dashboard.quickNavDescMeetingsToday', { n: upcomingMeetings.length }),
+        desc: t('dashboard.period.upcomingMeetings'),
       },
       {
         label: t('dashboard.quickNavDocuments'),
@@ -1288,7 +1200,7 @@ function DashboardPage({
             : t('dashboard.quickNavDescSystemSettings'),
       },
     ],
-    [t, metrics.unread, metrics.orgCount, upcomingMeetings, isSingleCompany, meta.canManageMembers]
+    [t, metrics.unread, metrics.orgCount, isSingleCompany, meta.canManageMembers]
   );
 
   const filteredQuickNav = useMemo(() => {
@@ -1380,7 +1292,10 @@ function DashboardPage({
       case 'open':
         return { path: buildProjectsPickerPath(''), cta: t('dashboard.statOpenTasks') };
       case 'friends':
+      case 'messages':
         return { path: '/communicate/chat/friends', cta: t('dashboard.statOpenFriends') };
+      case 'meetings':
+        return { path: '/me/calendar', cta: t('dashboard.quickNavCalendar') };
       case 'notify':
         return { path: '/communicate/notifications', cta: t('dashboard.statOpenNotify') };
       default:
@@ -1397,22 +1312,22 @@ function DashboardPage({
   const performanceMiniStats = useMemo(
     () => [
       {
-        label: t('dashboard.miniActiveMembers'),
-        value: String(metrics.totalMembers ?? '—'),
+        label: t('dashboard.statTaskDone'),
+        value: periodLoading ? '…' : String(metrics.taskDone ?? '—'),
         color: '#2563EB',
       },
       {
         label: t('dashboard.statMyOpen'),
-        value: String(metrics.myOpen ?? '—'),
+        value: periodLoading ? '…' : String(metrics.myOpen ?? '—'),
         color: '#10B981',
       },
       {
         label: t('dashboard.statOrgOverdue'),
-        value: String(metrics.overdue ?? '—'),
+        value: periodLoading ? '…' : String(metrics.overdue ?? '—'),
         color: '#EF4444',
       },
     ],
-    [t, metrics.totalMembers, metrics.myOpen, metrics.overdue]
+    [t, periodLoading, metrics.taskDone, metrics.myOpen, metrics.overdue]
   );
 
   const shellH = 'h-screen';
@@ -1430,9 +1345,14 @@ function DashboardPage({
       greetingShort={greetingShort}
       displayName={displayName}
       aiInsights={aiInsights}
-      priorityDm={recentDmContacts.length}
-      priorityMeetings={Math.min(upcomingMeetings.length, 3)}
-      pendingApprovals={metrics.pendingApprovals || 0}
+      periodKey={periodKey}
+      periodFilter={
+        <DashboardPeriodFilter period={period} range={periodRange} onChange={setPeriod} loading={periodLoading} />
+      }
+      periodSummary={periodLoading ? t('dashboard.loading') : t('dashboard.period.summary', {
+        messages: messageCount ?? '—',
+        meetings: meetingCount ?? '—',
+      })}
       heroStats={heroStats}
       hideRoleBanner={suiteLayout}
       loadError={
@@ -1445,7 +1365,7 @@ function DashboardPage({
       roleTitle={t(`dashboard.personaTitle.${dashPersona}`)}
       roleHint={t(`dashboard.personaHint.${dashPersona}`)}
       showWorkAnalytics={showWorkAnalytics}
-      boardHealth={showOrgBoardHealth ? enrichedBoardHealth : []}
+      boardHealth={showOrgBoardHealth && !periodLoading ? enrichedBoardHealth : []}
       overdueItems={enrichedOverdueItems}
       onBoardClick={(board) => {
         const oid = String(board?.organizationId || dashOrgId || '').trim();
@@ -1513,19 +1433,19 @@ function DashboardPage({
       insightPreview={false}
       metricCards={metricCardsUi}
       onMetricCardClick={suiteLayout ? undefined : setSelectedStatKey}
-      productivity30d={productivity30d}
-      productivityTrends={productivityTrends}
+      activitySeries={activitySeries}
       performanceStats={performanceStats}
       performanceMiniStats={performanceMiniStats}
-      metricsLoading={metrics.loading}
+      metricsLoading={periodLoading}
+      tasksUnavailable={!periodLoading && metrics.openCount == null}
       quickNavItems={filteredQuickNav}
       quickNavCols={quickNavCols}
       onNavigate={navigate}
       pendingBannerLabel=""
       onPendingClick={undefined}
-      recentMessages={recentMessagesUi}
+      recentMessages={periodLoading ? [] : recentMessagesUi}
       upcomingMeetings={upcomingMeetingsUi}
-      meetingsEmptyLabel={t('dashboard.noMeetingsWeek')}
+      meetingsEmptyLabel={t('dashboard.period.noUpcomingMeetings')}
       onCreateRoom={() => {
         toast.success(t('dashboard.toastCreatingRoom'));
         setTimeout(() => navigate('/communicate/voice'), 600);
@@ -1568,7 +1488,7 @@ function DashboardPage({
             <div className="ml-auto flex items-center gap-2">
               <button type="button" onClick={() => navigate('/communicate/notifications')} className={`relative rounded-xl p-2.5 transition ${isDarkMode ? 'text-[#9ca3af] hover:bg-white/[0.06] hover:text-white' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'}`} aria-label={t('dashboard.ariaNotifications')}>
                 <Bell className="h-5 w-5" strokeWidth={2} />
-                {metrics.unread > 0 && (
+                {notificationsQuery.data?.unreadCount > 0 && (
                   <span className={`absolute right-2 top-2 h-2 w-2 rounded-full bg-rose-500 ring-2 ${isDarkMode ? 'ring-[#0D0D0F]' : 'ring-white'}`} />
                 )}
               </button>

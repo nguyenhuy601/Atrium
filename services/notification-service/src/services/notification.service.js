@@ -176,10 +176,12 @@ class NotificationService {
         page = 1,
         limit = 50,
         before,
+        range,
       } = options;
       const pageNum = Math.min(MAX_PAGE, Math.max(1, parseInt(page, 10) || 1));
 
       const filter = { userId };
+      if (range) filter.createdAt = { $gte: range.start, $lt: range.end };
       if (isRead !== undefined) filter.isRead = isRead;
       if (type) filter.type = type;
 
@@ -198,7 +200,10 @@ class NotificationService {
 
       const listFilter = { ...filter };
       if (useBeforePagination) {
-        listFilter.createdAt = { $lt: beforeDate };
+        listFilter.createdAt = {
+          ...filter.createdAt,
+          $lt: range && range.end < beforeDate ? range.end : beforeDate,
+        };
       }
 
       const notifications = await Notification.find(listFilter)
@@ -217,6 +222,7 @@ class NotificationService {
         : await Notification.countDocuments(filter);
       const unreadFilter = { ...filter, isRead: false };
       const canCacheUnread =
+        !range &&
         !useBeforePagination &&
         isRead === undefined &&
         !type &&

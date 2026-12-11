@@ -8,6 +8,7 @@ const {
 } = require('../services/dashboardReadModel.store');
 const { refreshDashboardSnapshot } = require('../services/dashboardSnapshotRefresh.service');
 const { coalesce } = require('../services/coalesce');
+const { parseDashboardDateRange } = require('@enterprise/shared/utils/dashboardDateRange');
 const {
   getUserPerformance,
   listUserPerformance,
@@ -69,6 +70,15 @@ async function loadDashboardWithRefresh(userId) {
 async function getMyDashboard(req, res) {
   try {
     const userId = String(req.user.id || req.user.userId || req.headers['x-user-id']);
+    const range = parseDashboardDateRange(req.query);
+    if (range === false) {
+      return res.status(400).json({ success: false, message: 'Invalid dashboard date range' });
+    }
+    if (range) {
+      const key = `dashboard-period:${userId}:${range.start.toISOString()}:${range.end.toISOString()}:${range.timeZone}`;
+      const { patch } = await coalesce(key, () => refreshDashboardSnapshot(userId, undefined, { range }));
+      return res.json({ success: true, data: patch });
+    }
     const { data, rm } = await loadDashboardWithRefresh(userId);
     if (!data) {
       return res.status(503).json({

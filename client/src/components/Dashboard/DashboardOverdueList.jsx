@@ -9,11 +9,10 @@ import {
   FIGMA_DASH_SECTION_TITLE_ROW,
 } from './figmaDashboardClasses';
 
-export default function DashboardOverdueList({ items = [], onItemClick }) {
+export default function DashboardOverdueList({ items = [], onItemClick, loading, unavailable }) {
   const { t } = useAppStrings();
   const { locale } = useLocale();
   const rows = Array.isArray(items) ? items.slice(0, 8) : [];
-  if (!rows.length) return null;
 
   return (
     <div className={`${FIGMA_DASH_CARD} p-5`}>
@@ -22,9 +21,15 @@ export default function DashboardOverdueList({ items = [], onItemClick }) {
           <AlertTriangle size={15} className="text-destructive" />
           {t('dashboard.overdueListTitle')}
         </div>
-        <span className="text-[0.6875rem] text-muted-foreground">{t('dashboard.overdueListSub')}</span>
+        {rows.length > 0 && (
+          <span className="text-[0.6875rem] text-muted-foreground">{t('dashboard.overdueListSub')}</span>
+        )}
       </div>
-      <ul className="mt-3 space-y-2">
+      {rows.length === 0 ? (
+        <p className="mt-3 text-sm text-muted-foreground" role="status">
+          {t(loading ? 'dashboard.loading' : unavailable ? 'dashboard.period.unavailable' : 'dashboard.period.noOverdue')}
+        </p>
+      ) : <ul className="mt-3 space-y-2">
         {rows.map((item) => {
           const dueLabel = item?.dueDate
             ? formatDateForLocale(item.dueDate, locale, { month: 'short', day: 'numeric' })
@@ -54,7 +59,7 @@ export default function DashboardOverdueList({ items = [], onItemClick }) {
             </li>
           );
         })}
-      </ul>
+      </ul>}
     </div>
   );
 }

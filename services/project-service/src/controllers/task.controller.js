@@ -14,6 +14,7 @@ const {
   userCanAccessTask,
 } = require('../services/taskWorkspaceScope');
 const { getTaskStatistics } = require('../services/taskStatistics.service');
+const { parseDashboardDateRange } = require('@enterprise/shared/utils/dashboardDateRange');
 const { sendServiceError, sendErrorFromCatch } = require('../middleware/sendServiceError');
 const { requireObjectId, requireUserId } = require('../utils/common/validateInput');
 const { buildCalendarTaskFilter } = require('../utils/task/taskCalendarQuery');
@@ -505,7 +506,14 @@ class TaskController {
       const view = String(req.query.view || '').trim().toLowerCase();
       let formatted;
       if (view === 'dashboard') {
-        formatted = await getTaskStatistics({ orgOid, userId, scope, view: 'dashboard' });
+        const range = parseDashboardDateRange(req.query);
+        if (range === false) {
+          return sendServiceError(res, 400, {
+            errorCode: 'VALIDATION_FAILED',
+            message: 'Invalid dashboard date range',
+          });
+        }
+        formatted = await getTaskStatistics({ orgOid, userId, scope, view, range });
       } else {
         const stats = await Task.aggregate([
           {

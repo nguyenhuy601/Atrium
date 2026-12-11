@@ -15,14 +15,15 @@ export function useDashboardSummary({
   enabled: enabledProp = true,
   orgId = '',
   role = '',
+  range,
 } = {}) {
   const { isAuthenticated } = useAuth();
   const enabled = enabledProp && isAuthenticated;
   const followUpSent = useRef(false);
 
   const query = useQuery({
-    queryKey: queryKeys.dashboard.summary(orgId, role),
-    queryFn: fetchDashboardSummary,
+    queryKey: range ? queryKeys.dashboard.period(range) : queryKeys.dashboard.summary(orgId, role),
+    queryFn: ({ signal }) => fetchDashboardSummary(range, signal),
     staleTime: STALE_TIME_DASHBOARD_MS,
     refetchInterval: enabled ? DASHBOARD_SUMMARY_REFETCH_MS : false,
     refetchOnMount: false,

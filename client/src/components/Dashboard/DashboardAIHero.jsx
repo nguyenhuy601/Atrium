@@ -29,9 +29,7 @@ export default function DashboardAIHero({
   greeting,
   userName,
   insights,
-  priorityDm,
-  priorityMeetings,
-  pendingApprovals = 0,
+  periodSummary,
   heroStats,
 }) {
   const { t } = useAppStrings();
@@ -86,12 +84,7 @@ export default function DashboardAIHero({
             {greeting},{' '}
             <span className={FIGMA_DASH_AI_HERO_GRADIENT}>{userName}</span>!
           </h2>
-          <p className={FIGMA_DASH_AI_HERO_SUB}>
-            {t('dashboard.aiHeroSummary', { dm: priorityDm, meetings: priorityMeetings })}
-            {pendingApprovals > 0
-              ? ` ${t('dashboard.aiHeroPendingApprovals', { n: pendingApprovals })}`
-              : ` ${t('dashboard.aiHeroNoUrgentApprovals')}`}
-          </p>
+          <p className={FIGMA_DASH_AI_HERO_SUB}>{periodSummary}</p>
           <div className={FIGMA_DASH_AI_INSIGHT_BOX}>
             <div className={FIGMA_DASH_AI_INSIGHT_ICON}>
               <Sparkles size={14} className="text-ai-foreground" />

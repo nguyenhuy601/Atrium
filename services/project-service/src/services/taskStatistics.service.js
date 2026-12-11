@@ -6,6 +6,7 @@ const mongoose = require('../db');
 const Task = require('../models/Task');
 const TaskBoard = require('../models/TaskBoard');
 const Project = require('../models/Project');
+const { LEGACY_TERMINAL_PROJECT_STATUSES } = require('../constants/projectLifecycle');
 const {
   DONE_STATUSES,
   formatStatusCounts,
@@ -49,7 +50,46 @@ async function getClassicStatusCounts(orgOid) {
   return formatStatusCounts(stats);
 }
 
-async function getDashboardStatistics({ orgOid, userId, scope }) {
+function lookupClosedProject(orgOid) {
+  return [
+    // Older cards can carry the project link on their board only.
+    {
+      $lookup: {
+        from: TaskBoard.collection.name,
+        localField: 'boardId',
+        foreignField: '_id',
+        pipeline: [{ $project: { _id: 0, projectId: 1 } }],
+        as: 'dashboardBoard',
+      },
+    },
+    {
+      $set: {
+        projectId: {
+          $ifNull: [{ $arrayElemAt: ['$dashboardBoard.projectId', 0] }, '$projectId'],
+        },
+      },
+    },
+    {
+      $lookup: {
+        from: Project.collection.name,
+        localField: 'projectId',
+        foreignField: '_id',
+        pipeline: [
+          {
+            $match: {
+              organizationId: orgOid,
+              status: { $in: ['closed', ...LEGACY_TERMINAL_PROJECT_STATUSES] },
+            },
+          },
+          { $project: { _id: 1 } },
+        ],
+        as: 'closedProject',
+      },
+    },
+  ];
+}
+
+async function getDashboardStatistics({ orgOid, userId, scope, range }) {
   const userOid = toOid(userId);
   const { now, startToday, endWeek } = dashboardDateWindow();
   const visibility = buildDashboardVisibilityMatch(scope, userId, toOid);
@@ -61,21 +101,42 @@ async function getDashboardStatistics({ orgOid, userId, scope }) {
 
   const openStatusMatch = { status: { $nin: DONE_STATUSES } };
   const myAssignee = userOid ? { assigneeId: userOid } : { assigneeId: { $exists: false } };
+  const overdueDate = range
+    ? { $gte: range.start, $lt: new Date(Math.min(now, range.end)) }
+    : { $ne: null, $lt: now };
+  const upcomingDate = range
+    ? { $gte: new Date(Math.max(now, range.start)), $lt: range.end }
+    : { $gte: startToday, $lt: endWeek };
+  const inPeriod = range && { $gte: range.start, $lt: range.end };
+  const periodStages = range ? [
+    {
+      $match: {
+        $or: [
+          { status: 'done', completedAt: inPeriod },
+          { ...openStatusMatch, dueDate: inPeriod },
+          { ...openStatusMatch, dueDate: null, createdAt: inPeriod },
+        ],
+      },
+    },
+    ...lookupClosedProject(orgOid),
+    { $match: { $or: [{ status: 'done' }, { 'closedProject.0': { $exists: false } }] } },
+  ] : [];
 
   const [facet] = await Task.aggregate([
     { $match: match },
+    ...periodStages,
     {
       $facet: {
         byStatus: [{ $group: { _id: '$status', count: { $sum: 1 } } }],
         overdue: [
-          { $match: { ...openStatusMatch, dueDate: { $ne: null, $lt: now } } },
+          { $match: { ...openStatusMatch, dueDate: overdueDate } },
           { $count: 'n' },
         ],
         dueThisWeek: [
           {
             $match: {
               ...openStatusMatch,
-              dueDate: { $gte: startToday, $lt: endWeek },
+              dueDate: upcomingDate,
             },
           },
           { $count: 'n' },
@@ -86,7 +147,7 @@ async function getDashboardStatistics({ orgOid, userId, scope }) {
             $match: {
               ...openStatusMatch,
               ...myAssignee,
-              dueDate: { $ne: null, $lt: now },
+              dueDate: overdueDate,
             },
           },
           { $count: 'n' },
@@ -96,7 +157,7 @@ async function getDashboardStatistics({ orgOid, userId, scope }) {
             $match: {
               ...openStatusMatch,
               ...myAssignee,
-              dueDate: { $gte: startToday, $lt: endWeek },
+              dueDate: upcomingDate,
             },
           },
           { $count: 'n' },
@@ -122,6 +183,7 @@ async function getDashboardStatistics({ orgOid, userId, scope }) {
                       $and: [
                         { $ne: ['$dueDate', null] },
                         { $lt: ['$dueDate', now] },
+                        ...(range ? [{ $gte: ['$dueDate', range.start] }] : []),
                         { $not: { $in: ['$status', DONE_STATUSES] } },
                       ],
                     },
@@ -136,7 +198,9 @@ async function getDashboardStatistics({ orgOid, userId, scope }) {
           { $limit: 5 },
         ],
         overdueItems: [
-          { $match: { ...openStatusMatch, dueDate: { $ne: null, $lt: now } } },
+          { $match: { ...openStatusMatch, dueDate: overdueDate } },
+          ...(range ? [] : lookupClosedProject(orgOid)),
+          { $match: { 'closedProject.0': { $exists: false } } },
           { $sort: { dueDate: 1 } },
           { $limit: OVERDUE_ITEMS_LIMIT },
           {
@@ -208,10 +272,10 @@ async function getDashboardStatistics({ orgOid, userId, scope }) {
   };
 }
 
-async function getTaskStatistics({ orgOid, userId, scope, view }) {
+async function getTaskStatistics({ orgOid, userId, scope, view, range }) {
   const normalizedView = String(view || '').trim().toLowerCase();
   if (normalizedView === 'dashboard') {
-    return getDashboardStatistics({ orgOid, userId, scope });
+    return getDashboardStatistics({ orgOid, userId, scope, range });
   }
   return getClassicStatusCounts(orgOid);
 }

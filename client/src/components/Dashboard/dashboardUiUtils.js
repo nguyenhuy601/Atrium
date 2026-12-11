@@ -67,40 +67,50 @@ export function dayKeyFromDate(value) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-export function buildProductivity30D(activityDailyMap, locale, meetingsDailyMap = {}) {
-  const rows = [];
-  const LOCALE_TAG_EN = 'en-US';
-  const LOCALE_TAG_VI = 'vi-VN';
-  const dateLocale = locale === 'en' ? LOCALE_TAG_EN : LOCALE_TAG_VI;
-  for (let i = 29; i >= 0; i -= 1) {
-    const d = new Date();
-    d.setHours(12, 0, 0, 0);
-    d.setDate(d.getDate() - i);
-    const key = dayKeyFromDate(d);
-    const bucket = activityDailyMap?.[key] || { tasks: 0, messages: 0 };
-    rows.push({
-      day: d.toLocaleDateString(dateLocale, { day: 'numeric', month: 'numeric' }),
-      tasks: Number(bucket.tasks) || 0,
-      messages: Number(bucket.messages) || 0,
-      meetings: Number(meetingsDailyMap?.[key]) || Number(bucket.meetings) || 0,
-    });
+export function buildDashboardRange(period, now = new Date()) {
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  let start = new Date(year, month, 1);
+  let end = new Date(year, month + 1, 1);
+  if (period === 'week') {
+    const offset = (now.getDay() + 6) % 7;
+    start = new Date(year, month, now.getDate() - offset);
+    end = new Date(year, month, now.getDate() - offset + 7);
+  } else if (period === 'year') {
+    start = new Date(year, 0, 1);
+    end = new Date(year + 1, 0, 1);
   }
-  return rows;
+  return {
+    from: start.toISOString(),
+    to: end.toISOString(),
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  };
 }
 
-export function buildProductivityTrends(productivity30d) {
-  const half = Math.floor(productivity30d.length / 2);
-  const first = productivity30d.slice(0, half);
-  const second = productivity30d.slice(half);
-  const sum = (rows, key) => rows.reduce((acc, row) => acc + (Number(row[key]) || 0), 0);
-  const pct = (a, b) => {
-    if (!b) return a > 0 ? '+100%' : '0%';
-    const delta = Math.round(((a - b) / b) * 100);
-    return `${delta >= 0 ? '+' : ''}${delta}%`;
-  };
-  return {
-    tasks: pct(sum(second, 'tasks'), sum(first, 'tasks')),
-    messages: pct(sum(second, 'messages'), sum(first, 'messages')),
-    meetings: pct(sum(second, 'meetings'), sum(first, 'meetings')),
-  };
+export function buildDashboardActivitySeries({ from, to }, period, locale, messages, meetings) {
+  const monthly = period === 'year';
+  const end = new Date(to);
+  const dateLocale = locale === 'en' ? 'en-US' : 'vi-VN';
+  const format = new Intl.DateTimeFormat(
+    dateLocale,
+    monthly ? { month: 'short' } : { day: 'numeric', month: 'numeric' }
+  );
+  const buckets = new Map();
+  for (const day = new Date(from); day < end;) {
+    const key = dayKeyFromDate(day).slice(0, monthly ? 7 : 10);
+    buckets.set(key, {
+      day: format.format(day),
+      messages: Array.isArray(messages) ? 0 : null,
+      meetings: Array.isArray(meetings) ? 0 : null,
+    });
+    if (monthly) day.setMonth(day.getMonth() + 1);
+    else day.setDate(day.getDate() + 1);
+  }
+  for (const [field, rows] of [['messages', messages], ['meetings', meetings]]) {
+    for (const row of rows || []) {
+      const bucket = buckets.get(String(row._id).slice(0, monthly ? 7 : 10));
+      if (bucket) bucket[field] += Number(row.count) || 0;
+    }
+  }
+  return [...buckets.values()];
 }

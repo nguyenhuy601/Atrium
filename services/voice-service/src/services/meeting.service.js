@@ -2,6 +2,7 @@ const Meeting = require('../models/Meeting');
 const mongoose = require('../db');
 const { fetchUserProfileByIdInternal } = require('../clients/userService.client');
 const { getRedisClient, logger } = require('@enterprise/shared');
+const { dashboardDayCounts } = require('@enterprise/shared/utils/dashboardDateRange');
 const axios = require('axios');
 const ORGANIZATION_SERVICE_URL = String(process.env.ORGANIZATION_SERVICE_URL || '').trim().replace(/\/+$/, '');
 if (!ORGANIZATION_SERVICE_URL) throw new Error('Thiếu biến môi trường: ORGANIZATION_SERVICE_URL');
@@ -311,6 +312,24 @@ class MeetingService {
           isVideoOn: item.isVideoOn,
         })),
     };
+  }
+
+  async getDashboardMeetings(filter, timeZone) {
+    const [result] = await Meeting.aggregate([
+      { $match: filter },
+      {
+        $facet: {
+          daily: [dashboardDayCounts('$startTime', timeZone)],
+          meetings: [
+            { $match: { startTime: { $gte: new Date() } } },
+            { $sort: { startTime: 1 } },
+            { $limit: 8 },
+            { $project: { title: 1, startTime: 1, participants: { $size: { $ifNull: ['$participants', []] } } } },
+          ],
+        },
+      },
+    ]);
+    return { daily: result?.daily || [], meetings: result?.meetings || [] };
   }
 
   // Lấy danh sách meetings

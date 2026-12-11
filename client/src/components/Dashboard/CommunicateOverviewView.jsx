@@ -25,9 +25,9 @@ export default function CommunicateOverviewView({
   greetingShort,
   displayName,
   aiInsights,
-  priorityDm,
-  priorityMeetings,
-  pendingApprovals = 0,
+  periodKey,
+  periodFilter,
+  periodSummary,
   heroStats,
   metricCards,
   performanceStats,
@@ -47,15 +47,16 @@ export default function CommunicateOverviewView({
   onNavigate,
   pendingBannerLabel,
   onPendingClick,
-  productivity30d = [],
-  productivityTrends,
+  activitySeries = [],
   metricsLoading = false,
+  tasksUnavailable = false,
 }) {
   const { t } = useAppStrings();
 
   return (
     <div className={FIGMA_DASH_PAGE}>
       <div className={FIGMA_DASH_INNER}>
+        {periodFilter}
         {loadError ? (
           <AdminLoadErrorState
             message={loadError}
@@ -69,12 +70,11 @@ export default function CommunicateOverviewView({
             <DashboardRoleBanner isGuest={isGuest} title={roleTitle} hint={roleHint} />
           )}
           <DashboardAIHero
+            key={periodKey}
             greeting={greetingShort}
             userName={displayName}
             insights={aiInsights}
-            priorityDm={priorityDm}
-            priorityMeetings={priorityMeetings}
-            pendingApprovals={pendingApprovals}
+            periodSummary={periodSummary}
             heroStats={heroStats}
             insightPreview={insightPreview}
           />
@@ -83,8 +83,7 @@ export default function CommunicateOverviewView({
         <section aria-label={t('dashboard.ariaKpi')}>
           <CommunicateOverviewCharts
             metricCards={metricCards}
-            productivity30d={productivity30d}
-            productivityTrends={productivityTrends}
+            activitySeries={activitySeries}
             performanceStats={performanceStats}
             performanceMiniStats={performanceMiniStats}
             showWorkAnalytics={showWorkAnalytics}
@@ -93,13 +92,13 @@ export default function CommunicateOverviewView({
         </section>
 
         <section className={FIGMA_DASH_LEVEL_3} aria-label={t('dashboard.ariaAnalytics')}>
-          {showWorkAnalytics && (overdueItems?.length > 0 || boardHealth?.length > 0) && (
+          {showWorkAnalytics && (
             <div
               className={
-                overdueItems?.length > 0 && boardHealth?.length > 0 ? FIGMA_DASH_TWO_COL : undefined
+                boardHealth?.length > 0 ? FIGMA_DASH_TWO_COL : undefined
               }
             >
-              <DashboardOverdueList items={overdueItems} onItemClick={onOverdueClick} />
+              <DashboardOverdueList items={overdueItems} onItemClick={onOverdueClick} loading={metricsLoading} unavailable={tasksUnavailable} />
               {boardHealth?.length > 0 ? (
                 <DashboardBoardHealth
                   boards={boardHealth}

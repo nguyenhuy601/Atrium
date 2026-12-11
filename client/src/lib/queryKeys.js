@@ -120,6 +120,7 @@ export const queryKeys = {
       String(orgId || ''),
       String(role || ''),
     ],
+    period: ({ from, to, timeZone }) => [...queryKeys.dashboard.all, 'period', from, to, timeZone],
     /** Recent DM/summary rows for overview heatmap + recent contacts */
     messagesSummary: () => [...queryKeys.dashboard.all, 'messages-summary'],
   },

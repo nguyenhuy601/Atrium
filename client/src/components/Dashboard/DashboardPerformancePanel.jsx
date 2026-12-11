@@ -8,7 +8,6 @@ import {
   FIGMA_DASH_PROGRESS_TRACK,
   FIGMA_DASH_SECTION_TITLE,
   FIGMA_DASH_SECTION_TITLE_ROW,
-  FIGMA_DASH_WEEK_BADGE,
 } from './figmaDashboardClasses';
 
 export default function DashboardPerformancePanel({ performanceStats, miniStats }) {
@@ -20,12 +19,11 @@ export default function DashboardPerformancePanel({ performanceStats, miniStats 
           <Activity size={15} className="text-primary" />
           {t('dashboard.performancePanel.title')}
         </div>
-        <span className={FIGMA_DASH_WEEK_BADGE}>{t('dashboard.performancePanel.weekBadge')}</span>
       </div>
       <div className="flex flex-col gap-4">
         {performanceStats.map((s) => {
           const Icon = s.icon;
-          const pct = Math.round((s.value / s.target) * 100);
+          const pct = s.target > 0 ? Math.round((s.value / s.target) * 100) : 0;
           return (
             <div key={s.label}>
               <div className="mb-[7px] flex items-center justify-between">

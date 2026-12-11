@@ -1,6 +1,7 @@
 const notificationService = require('../services/notification.service');
 const { publishDispatchJob } = require('../messaging/notificationDispatch.publisher');
 const logger = require('@enterprise/shared/utils/logger');
+const { parseDashboardDateRange } = require('@enterprise/shared/utils/dashboardDateRange');
 const {
   sendServiceError,
   sendErrorFromCatch,
@@ -192,6 +193,8 @@ class NotificationController {
       }
       const userId = authenticatedUserId;
       const { isRead, type, page, limit, organizationId, scope, before, fields } = req.query;
+      const range = parseDashboardDateRange(req.query);
+      if (range === false) return sendValidationError(res, 'Invalid dashboard date range');
 
       let scopedOrganizationId = organizationId;
       let scopedScope = scope;
@@ -220,6 +223,7 @@ class NotificationController {
         page: parseInt(page, 10) || 1,
         limit: parseInt(limit, 10) || 20,
         before: before || undefined,
+        range,
       });
 
       res.json({

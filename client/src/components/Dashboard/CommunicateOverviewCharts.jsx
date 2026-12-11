@@ -124,13 +124,11 @@ function axisTick(fill) {
 }
 
 /**
- * Biểu đồ tổng quan Giao tiếp: nhịp 30 ngày, cột KPI, và so sánh mốc
- * (thay thẻ số + thanh tiến độ). Số liệu giữ nguyên nguồn dashboard.
+ * Biểu đồ hoạt động và KPI theo kỳ đang chọn.
  */
 export default function CommunicateOverviewCharts({
   metricCards = [],
-  productivity30d = [],
-  productivityTrends,
+  activitySeries = [],
   performanceStats = [],
   performanceMiniStats = [],
   showWorkAnalytics = false,
@@ -144,12 +142,12 @@ export default function CommunicateOverviewCharts({
   const animate = drawMs > 0;
 
   const pulse = useMemo(() => {
-    const rows = Array.isArray(productivity30d) ? productivity30d : [];
+    const rows = activitySeries;
     const messageTotal = rows.reduce((sum, row) => sum + (Number(row.messages) || 0), 0);
     const meetingTotal = rows.reduce((sum, row) => sum + (Number(row.meetings) || 0), 0);
     const taskTotal = rows.reduce((sum, row) => sum + (Number(row.tasks) || 0), 0);
     return { rows, messageTotal, meetingTotal, taskTotal, empty: messageTotal + meetingTotal + taskTotal === 0 };
-  }, [productivity30d]);
+  }, [activitySeries]);
 
   const kpiRows = useMemo(
     () =>
@@ -203,14 +201,7 @@ export default function CommunicateOverviewCharts({
     [performanceMiniStats, theme, compact]
   );
 
-  const trendBits = [];
-  if (productivityTrends?.messages && productivityTrends.messages !== '0%') {
-    trendBits.push(t('dashboard.communicateCharts.trendMessages', { delta: productivityTrends.messages }));
-  }
-  if (productivityTrends?.meetings && productivityTrends.meetings !== '0%') {
-    trendBits.push(t('dashboard.communicateCharts.trendMeetings', { delta: productivityTrends.meetings }));
-  }
-  const pulseHint = [t('dashboard.communicateCharts.pulseHint'), trendBits.join(' · ')].filter(Boolean).join(' ');
+  const pulseHint = t('dashboard.communicateCharts.pulseHint');
 
   const tick = axisTick(theme.foreground);
   const yWidth = compact ? 92 : 128;
@@ -221,6 +212,8 @@ export default function CommunicateOverviewCharts({
         <ChartPanel id="communicate-pulse-title" title={t('dashboard.communicateCharts.pulseTitle')} hint={pulseHint}>
           {metricsLoading ? (
             <SkeletonBlock className="h-56 w-full rounded-lg" />
+          ) : pulse.rows.every((row) => row.messages === null && row.meetings === null) ? (
+            <p className="flex h-56 items-center text-sm text-foreground-secondary">{t('dashboard.period.unavailable')}</p>
           ) : pulse.empty ? (
             <p className="flex h-56 items-center text-sm text-foreground-secondary">{t('dashboard.communicateCharts.pulseEmpty')}</p>
           ) : (
@@ -255,7 +248,7 @@ export default function CommunicateOverviewCharts({
                       </linearGradient>
                     </defs>
                     <CartesianGrid stroke={theme.border} vertical={false} />
-                    <XAxis dataKey="day" tick={tick} interval={compact ? 6 : 4} axisLine={false} tickLine={false} />
+                    <XAxis dataKey="day" tick={tick} minTickGap={compact ? 24 : 16} axisLine={false} tickLine={false} />
                     <YAxis allowDecimals={false} width={32} tick={tick} axisLine={false} tickLine={false} />
                     <Tooltip content={<ChartTooltip theme={theme} />} />
                     <Area

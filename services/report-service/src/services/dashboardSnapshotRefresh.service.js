@@ -83,7 +83,7 @@ function dashboardStatsMaxOrgs() {
   return Math.min(8, Math.max(1, Number.isFinite(n) ? n : 1));
 }
 
-async function fetchDashboardTaskStats(orgIds, headers, taskBase) {
+async function fetchDashboardTaskStats(orgIds, headers, taskBase, rangeParams) {
   if (!taskBase || !orgIds.length) {
     return mergeOrgDashboardStats([]);
   }
@@ -91,7 +91,7 @@ async function fetchDashboardTaskStats(orgIds, headers, taskBase) {
   const perOrg = [];
   await Promise.all(
     capped.map(async (oid) => {
-      const url = `${taskBase}/api/tasks/statistics?organizationId=${encodeURIComponent(oid)}&view=dashboard`;
+      const url = `${taskBase}/api/tasks/statistics?organizationId=${encodeURIComponent(oid)}&view=dashboard${rangeParams ? `&${rangeParams}` : ''}`;
       const res = await getJson(url, headers, `tasks/${oid}`);
       if (!res.ok || !res.data || typeof res.data !== 'object') return;
       perOrg.push({ ...res.data, organizationId: oid });
@@ -103,12 +103,18 @@ async function fetchDashboardTaskStats(orgIds, headers, taskBase) {
 /**
  * @param {string} userId
  * @param {string} [eventId]
- * @param {{ mode?: 'lite'|'full' }} [opts]
+ * @param {{ mode?: 'lite'|'full', range?: { start: Date, end: Date, timeZone: string } }} [opts]
  */
 async function refreshDashboardSnapshot(userId, eventId, opts = {}) {
   const uid = String(userId || '').trim();
   if (!uid) return { ok: false, reason: 'missing_user' };
   const mode = String(opts.mode || 'full').toLowerCase() === 'lite' ? 'lite' : 'full';
+  const { range } = opts;
+  const rangeParams = range && new URLSearchParams({
+    from: range.start.toISOString(),
+    to: range.end.toISOString(),
+    timeZone: range.timeZone,
+  });
   const t0 = Date.now();
 
   const headers = internalHeaders(uid);
@@ -133,7 +139,7 @@ async function refreshDashboardSnapshot(userId, eventId, opts = {}) {
       : Promise.resolve({ ok: false }),
     notifBase
       ? getJson(
-          `${notifBase}/api/notifications?scope=personal&limit=1`,
+          `${notifBase}/api/notifications?scope=personal&limit=1${rangeParams ? `&${rangeParams}` : ''}`,
           headers,
           'notif',
           httpTimeout
@@ -189,18 +195,24 @@ async function refreshDashboardSnapshot(userId, eventId, opts = {}) {
     return { ok: true, patch, mode: 'lite' };
   }
 
-  const startFrom = new Date();
-  const startTo = new Date(startFrom.getTime() + 7 * 24 * 60 * 60 * 1000);
+  const startFrom = range?.start || new Date();
+  const startTo = range?.end || new Date(startFrom.getTime() + 7 * 24 * 60 * 60 * 1000);
+  const meetingParams = new URLSearchParams({
+    startFrom: startFrom.toISOString(),
+    startTo: startTo.toISOString(),
+    limit: '8',
+    ...(range ? { groupBy: 'day', timeZone: range.timeZone } : {}),
+  });
 
   const [meetingsRes, taskBundle] = await Promise.all([
     voiceBase
       ? getJson(
-          `${voiceBase}/api/meetings?startFrom=${encodeURIComponent(startFrom.toISOString())}&startTo=${encodeURIComponent(startTo.toISOString())}&limit=8`,
+          `${voiceBase}/api/meetings?${meetingParams}`,
           headers,
           'meetings'
         )
       : Promise.resolve({ ok: false }),
-    fetchDashboardTaskStats(orgIds, headers, taskBase),
+    fetchDashboardTaskStats(orgIds, headers, taskBase, rangeParams),
   ]);
 
   const membershipFromTasks = pickMembershipRole(orgList, taskBundle.membershipRole);
@@ -209,11 +221,11 @@ async function refreshDashboardSnapshot(userId, eventId, opts = {}) {
   if (meetingsRes.ok) {
     const meetings = meetingsRes.data?.meetings ?? meetingsRes.data?.data?.meetings;
     if (Array.isArray(meetings)) {
-      upcomingMeetings = meetings.slice(0, 5).map((m) => ({
+      upcomingMeetings = meetings.slice(0, range ? 8 : 5).map((m) => ({
         id: m._id,
         title: m.title,
         startTime: m.startTime,
-        participants: Array.isArray(m.participants) ? m.participants.length : 0,
+        participants: Array.isArray(m.participants) ? m.participants.length : Number(m.participants) || 0,
       }));
     }
   }
@@ -249,7 +261,13 @@ async function refreshDashboardSnapshot(userId, eventId, opts = {}) {
     asOf: new Date().toISOString(),
   };
 
-  await saveSnapshot(uid, patch, eventId);
+  if (range) {
+    patch.notificationCount = notifRes.ok ? Number(notifRes.data?.total) || 0 : null;
+    patch.unread = notifRes.ok ? unread : null;
+    patch.meetingsDaily = Array.isArray(meetingsRes.data?.daily) ? meetingsRes.data.daily : null;
+  } else {
+    await saveSnapshot(uid, patch, eventId);
+  }
   logger.info('[dashboardSnapshot] full_ms', Date.now() - t0, {
     userId: uid,
     orgCount: patch.orgCount,

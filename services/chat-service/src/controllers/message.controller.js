@@ -963,6 +963,16 @@ class MessageController {
         return chatUnauthorized(res);
       }
 
+      const { parseDashboardDateRange } = require('@enterprise/shared/utils/dashboardDateRange');
+      const range = parseDashboardDateRange(req.query);
+      if (range === false) {
+        return res.status(400).json({ success: false, message: 'Invalid dashboard date range' });
+      }
+      if (range) {
+        const daily = await messageService.countSentMessagesByDay(userId, range);
+        return res.json({ success: true, data: { daily } });
+      }
+
       const now = new Date();
       const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
       const endToday = new Date(startToday);
