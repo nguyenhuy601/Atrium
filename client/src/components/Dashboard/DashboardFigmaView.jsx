@@ -68,7 +68,6 @@ export default function DashboardFigmaView({
   return (
     <div className={FIGMA_DASH_PAGE}>
       <div className={FIGMA_DASH_INNER}>
-        {periodFilter}
         {loadError ? (
           <AdminLoadErrorState
             message={loadError}
@@ -91,6 +90,8 @@ export default function DashboardFigmaView({
             insightPreview={insightPreview}
           />
         </section>
+
+        {periodFilter}
 
         <section className={FIGMA_DASH_LEVEL_2} aria-label={t('dashboard.ariaKpi')}>
           <DashboardMetricCards cards={metricCards} onCardClick={onMetricCardClick} />

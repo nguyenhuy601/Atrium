@@ -14,7 +14,7 @@ export default function DashboardPeriodFilter({ period, range, onChange, loading
   const dates = formatter.formatRange(new Date(range.from), new Date(Date.parse(range.to) - 1));
 
   return (
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5">
+    <div className="flex flex-wrap items-center justify-between gap-2.5">
       <span className="text-sm font-medium text-foreground" aria-live="polite" aria-busy={loading}>
         {dates}
       </span>
