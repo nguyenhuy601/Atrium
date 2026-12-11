@@ -14,6 +14,7 @@ const {
   buildDashboardVisibilityMatch,
   OVERDUE_ITEMS_LIMIT,
   formatOverdueItems,
+  resolveOverdueProjectId,
 } = require('./taskStatistics.helpers');
 const {
   indexTaskBoardsForDashboard,
@@ -143,6 +144,7 @@ async function getDashboardStatistics({ orgOid, userId, scope }) {
               title: 1,
               dueDate: 1,
               boardId: 1,
+              projectId: 1,
               assigneeId: 1,
               organizationId: 1,
             },
@@ -170,13 +172,17 @@ async function getDashboardStatistics({ orgOid, userId, scope }) {
       .select('title projectId')
       .lean();
     ({ titleById, projectIdByBoardId } = indexTaskBoardsForDashboard(boards));
-    const projectIds = uniqueProjectIdsFromBoards(projectIdByBoardId);
-    if (projectIds.length) {
-      const projects = await Project.find({ _id: { $in: projectIds } })
-        .select('title projectCode')
-        .lean();
-      projectById = indexProjectsForBoardIdentity(projects);
-    }
+  }
+  const projectIds = new Set(uniqueProjectIdsFromBoards(projectIdByBoardId));
+  for (const row of overdueRaw) {
+    const projectId = resolveOverdueProjectId(row, projectIdByBoardId);
+    if (projectId) projectIds.add(projectId);
+  }
+  if (projectIds.size) {
+    const projects = await Project.find({ _id: { $in: [...projectIds] }, organizationId: orgOid })
+      .select('title projectCode')
+      .lean();
+    projectById = indexProjectsForBoardIdentity(projects);
   }
 
   const orgIdStr = String(orgOid);

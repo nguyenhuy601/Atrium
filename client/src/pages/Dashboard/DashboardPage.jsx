@@ -36,6 +36,11 @@ import { useTheme } from '../../context/ThemeContext';
 import api from '../../services/api';
 import { meetingAPI } from '../../services/api/meetingAPI';
 import {
+  taskAPI,
+  unwrapTaskApiPayload,
+  unwrapTaskBoardDetailPayload,
+} from '../../services/api/taskAPI';
+import {
   useDashboardSummary,
   useNotificationsPreview,
   useOrganizationsMy,
@@ -57,7 +62,10 @@ import {
 } from '../../utils/suitePathUtils';
 import useOrgProjectsList from '../../hooks/useOrgProjectsList';
 import useBoardHealthEnrichment from '../../hooks/useBoardHealthEnrichment';
-import { enrichOverdueItems } from '../../utils/mapBoardHealthToProject';
+import {
+  enrichOverdueItems,
+  projectRefFromBoardDetailPayload,
+} from '../../utils/mapBoardHealthToProject';
 import DashboardGlobalSearchModal from '../../components/Dashboard/DashboardGlobalSearchModal';
 import { NOTIFICATIONS_REFRESH_EVENT } from '../../services/notificationSync';
 import { LOCAL_CUSTOM_KEY } from '../../utils/dmCalendarReminders';
@@ -280,6 +288,12 @@ function DashboardPage({
   const { on, off } = useSocket();
   const navigate = useNavigate();
   const location = useLocation();
+  const overdueClickRef = useRef(0);
+  useEffect(() => {
+    return () => {
+      overdueClickRef.current += 1;
+    };
+  }, [location.key]);
   const { t } = useAppStrings();
   const { locale } = useLocale();
   const currentUserKey = String(user?.userId || user?._id || user?.id || '').trim();
@@ -1454,15 +1468,30 @@ function DashboardPage({
             : buildProjectsPickerPath('')
         );
       }}
-      onOverdueClick={(item) => {
+      onOverdueClick={async (item) => {
+        const clickId = ++overdueClickRef.current;
         const oid = String(item?.organizationId || dashOrgId || '').trim();
-        const boardId = String(item?.boardId || '').trim();
-        const projectId = String(
-          item?.projectId ||
-            enrichedBoardHealth.find((b) => String(b.id || b._id) === boardId)?.projectId ||
-            ''
-        ).trim();
-        if (projectId) {
+        let boardId = String(item?.boardId || '').trim();
+        let projectId = String(item?.projectId || '').trim();
+
+        // Older dashboard summaries may omit the project identity.
+        const taskId = String(item?.id || '').trim();
+        if (!isValidObjectId(projectId) && isValidObjectId(taskId)) {
+          const response = await taskAPI.getTask(taskId, { organizationId: oid }).catch(() => null);
+          if (overdueClickRef.current !== clickId) return;
+          const task = unwrapTaskApiPayload(response);
+          boardId = String(task?.boardId || boardId).trim();
+          projectId = String(task?.projectId || '').trim();
+        }
+        if (!isValidObjectId(projectId) && isValidObjectId(boardId)) {
+          const response = await taskAPI
+            .getBoardDetail(boardId, { organizationId: oid, includeCards: false })
+            .catch(() => null);
+          if (overdueClickRef.current !== clickId) return;
+          const board = unwrapTaskBoardDetailPayload(response);
+          projectId = projectRefFromBoardDetailPayload(board)?.projectId || '';
+        }
+        if (isValidObjectId(projectId)) {
           const project =
             dashOrgProjects.find(
               (row) => String(row?.projectId || row?._id || row?.id || '').trim() === projectId
@@ -1473,17 +1502,13 @@ function DashboardPage({
               organizationId: oid,
               boardId,
               defaultBoardId,
-              tab: 'board',
+              tab: boardId ? 'board' : 'overview',
             })
           );
           return;
         }
         toast(t('dashboard.boardHealthOpenFallback'), { icon: 'ℹ️' });
-        navigate(
-          oid
-            ? buildCollaborateTasksPath(oid, { boardId })
-            : buildProjectsPickerPath('')
-        );
+        navigate(buildProjectsPickerPath(oid));
       }}
       insightPreview={false}
       metricCards={metricCardsUi}

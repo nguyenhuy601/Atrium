@@ -8,7 +8,7 @@ Chat đề xuất diễn giải yêu cầu và work package. Engine ghép SRS đ
 - [Nguồn, xử lý, kết quả](#nguồn-xử-lý-kết-quả)
 - [Chuyển phase](#chuyển-phase) — vào phân tích, Planning, Phase 2, Phase 3, Phase 4
   - [Phân tích yêu cầu — chi tiết](#phân-tích-yêu-cầu--chi-tiết)
-  - [Lập kế hoạch — chi tiết](#lập-kế-hoạch--chi-tiết)
+  - [Lập kế hoạch giao hàng](#lập-kế-hoạch-giao-hàng)
 - [Nút và form](#nút-và-form)
 - [Cấu hình hiện tại](#cấu-hình-hiện-tại)
 - [Khi nào · Ai](#khi-nào--ai)
@@ -30,8 +30,8 @@ flowchart TD
   asm["SRS đề xuất · engine ghép"]
   g1["Gate 1: BA → PO"]
   srs["SRS baseline"]
-  wbs["WBS · Chat · Alibaba · lỗi thì luật"]
-  rest["8 bước còn lại · luật"]
+  wbs["WBS từ Epic và Story đã duyệt · Chat · Alibaba"]
+  rest["Phụ thuộc, kiểm thử, rủi ro, effort, lịch và sprint"]
   g2["Gate 2: PM → PO"]
   plan["Baseline kế hoạch"]
   next["Development / board · không LLM"]
@@ -49,41 +49,20 @@ Chat = Alibaba DashScope. Embedding / truy hồi = Ollama. Tab Duyệt = Gate 1 
 
 ## Nguồn, xử lý, kết quả
 
-Alibaba không viết cả bộ SRS và không học từ dự án cũ. Nó chỉ diễn giải, chỉ mâu thuẫn, và tóm tắt hiểu yêu cầu trên FR của snapshot lần chạy này. Tab còn lại lấy từ tài liệu nguồn hoặc luật. Gate 1 (BA rồi PO) mới thành SRS baseline.
+**Giai đoạn 1 (WHAT)** bắt đầu từ thông tin dự án (tên, mục tiêu, phạm vi, người dùng dự kiến), đề bài của khách hàng và các dòng đặc tả đã nhập. Khi BA khởi chạy, hệ thống lưu phiên bản dữ liệu của lần chạy vào snapshot. Bảng [đầu vào từng bước phân tích](#phân-tích-yêu-cầu--chi-tiết) ghi rõ phần nào đọc trường nào.
 
-Snapshot là bản đóng băng của gói yêu cầu đang mở lúc BA bấm khởi chạy. Chỉ dùng cho lần chạy đó. Thiếu bản này thì lần chạy dừng. Câu gửi Alibaba do máy chủ ghép từ các trường FR đã chọn. BA không gõ câu đó.
-
-
-| Đầu vào                                                             | Xử lý                                                                                          | Ra                                                       |
-| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| FR trong snapshot: tên, mô tả, module, tác nhân, tiêu chí chấp nhận | Luật: tách câu, bỏ trùng, lấy tín hiệu                                                         | Danh sách ứng viên                                       |
-| Đoạn trong snapshot: FR, catalog kỹ năng, lịch sử vai               | Embedding Ollama, chỉ trong snapshot này                                                       | Đoạn liên quan                                           |
-| Ứng viên + tín hiệu + đoạn liên quan                                | Chat Alibaba. Mỗi ý phải dẫn FR hoặc tín hiệu trong snapshot. Model không trả dẫn chứng thì hệ thống gắn dẫn chứng source_fr theo mã FR. Không có mã FR thì bỏ | Diễn giải, chỗ mơ hồ, quan hệ, mâu thuẫn                 |
-| Kết quả trên                                                        | Chat Alibaba                                                                                   | Tóm tắt hiểu yêu cầu, năng lực, câu hỏi mở, khoảng trống |
-| Bản hiểu yêu cầu + tab đã có trong nguồn                            | Engine ghép                                                                                    | SRS đề xuất                                              |
-| BPM, BR, NFR… nếu nguồn đã có                                       | Luật đọc đúng phần nguồn                                                                       | Tab tương ứng                                            |
-| Raw mục tiêu nghiệp vụ                                              | Chat Alibaba, mặc định chỉ mục này                                                             | Mục tiêu nghiệp vụ                                       |
-| BR, UC, BPM, dữ liệu, giao diện                                     | Khóa. BPM chỉ lấy quy trình đã có trong nguồn, không dựng từ danh sách FR                      | Tab tương ứng hoặc để trống                              |
-| Nguồn không có quy trình                                            | Luật không dựng BPM từ danh sách FR                                                            | Không có BPM bịa                                         |
-
-
-Catalog kỹ năng và lịch sử vai trên snapshot chỉ để tìm đoạn chữ gần nghĩa. Không phải hồ sơ để Alibaba viết SRS. Prompt cấm bịa effort, lịch, FTE và gán người.
+**Giai đoạn 2 (HOW)** bắt đầu từ SRS và backlog được duyệt tại Gate 1. Backlog cung cấp Epic, Story và mã FR liên kết. SRS cung cấp mô tả chức năng, tiêu chí chấp nhận, use case, quy tắc nghiệp vụ và yêu cầu chất lượng. Bước xếp lịch còn đọc lịch làm việc và dữ liệu nhân sự. Xem [đầu vào từng bước lập kế hoạch](#lập-kế-hoạch-giao-hàng).
 
 ### Hai đường lập kế hoạch
 
-**Bằng AI** (tab Theo dõi), sau SRS baseline:
+**Bằng AI** (tab Theo dõi), sau SRS baseline. WBS đọc Epic, Story và FR đã duyệt để đề xuất task. Phụ thuộc, rủi ro, kiểm thử và effort đọc các trường tương ứng từ SRS hoặc kết quả của bước trước. Bước lịch tính năng lực và đường găng, rồi dùng kết quả này để đề xuất Story vào sprint. PM và PO duyệt kết quả ở Gate 2.
 
-- Alibaba chỉ nhận FR rút gọn (mã, tên, module, vài dòng tiêu chí chấp nhận) và năng lực đã gom.
-- Ra work package. Lỗi thì dựng cây việc bằng luật.
-- Tám bước sau là luật: phụ thuộc, kiến trúc (không tự chốt), rủi ro, effort, thứ tự, ghép người theo kỹ năng và quỹ giờ trong snapshot, lịch, gom kế hoạch (không tự chốt).
-- Gate 2: PM rồi PO.
-
-**Workbook Excel:** PM tải workbook, điền, nhập. Cột phải điền và cột để trống nằm ở [Sang Planning](#sang-planning). Gợi ý là luật, người nhận mới ghi. Không chat.
+**Workbook Excel:** PM tải workbook, điền, nhập. Cột phải điền và cột để trống nằm ở [Workbook Excel](#workbook-excel). Gợi ý là luật, người nhận mới ghi. Không chat.
 
 ### Tự kiểm
 
 - SRS đề xuất lấy chữ từ snapshot lần này, không từ dự án khác.
-- Ollama chỉ tìm đoạn. Alibaba viết diễn giải, mâu thuẫn, tóm tắt hiểu yêu cầu, mục tiêu nghiệp vụ từ raw, và WBS. Engine ghép SRS.
+- Ollama mã hóa văn bản để tìm đoạn liên quan. Hệ thống ghép SRS và kế hoạch từ các kết quả đã có.
 - Workbook là luật và người duyệt, không phải chat.
 
 Chi tiết cột Excel, chuyển Phase 2–4, và từng nút nằm ở [Chuyển phase](#chuyển-phase) và [Nút và form](#nút-và-form).
@@ -114,7 +93,7 @@ flowchart TD
 
 **Soạn tay.** BA viết workbook phân tích và có thể kèm file khách. Import ra bản nháp. Đúng cột chưa phải đúng nghiệp vụ.
 
-**AI.** BA bấm khởi chạy. Alibaba không điền mọi tab từ file raw.
+**AI.** BA bấm khởi chạy. Hệ thống đọc từng loại dòng yêu cầu để đề xuất các phần SRS tương ứng.
 
 ### Phân tích yêu cầu
 
@@ -126,12 +105,14 @@ flowchart TD
   step3a["3a. Truy hồi ngữ nghĩa · Embedding · Ollama"]
   step3b["3b. Diễn giải và mâu thuẫn · Chat · Alibaba"]
   step4["4. Tóm tắt hiểu yêu cầu · Chat · Alibaba"]
+  sections["Mục tiêu, phạm vi, tác nhân, quy tắc, NFR, use case, quy trình và dữ liệu"]
   asm["SRS đề xuất · engine ghép"]
   step5["5. Gate 1: BA → PO · Không LLM · người duyệt"]
   step6["6. SRS baseline · Không LLM"]
   reject1["Từ chối → tóm tắt lại hiểu yêu cầu · Chat · Alibaba"]
 
   wizard --> step1 --> step2 --> step3a --> step3b --> step4 --> asm --> step5
+  step1 --> sections --> asm
   step5 -->|Duyệt| step6
   step5 -->|Từ chối| reject1 --> step4
 ```
@@ -142,28 +123,38 @@ Pipeline không dừng chờ Data Gate (`pauseAtDataGate` bị bỏ qua). Tab Du
 
 ### Phân tích yêu cầu — chi tiết
 
+FR là yêu cầu chức năng. NFR là yêu cầu phi chức năng. SRS là bản đặc tả yêu cầu phần mềm.
 
-| #   | Bước                 | Hệ thống                             | Chạy bằng          | Ghi chú                                 |
-| --- | -------------------- | ------------------------------------ | ------------------ | --------------------------------------- |
-| 1   | Tiếp nhận            | Snapshot + gói yêu cầu; thiếu → dừng | Không LLM          | Tab Theo dõi = tiến độ                  |
-| 2   | Chuẩn hóa FR         | Tách câu, bỏ trùng → ứng viên        | Luật               | Không dừng Data Gate                    |
-| 3a  | Truy hồi ngữ nghĩa   | Vector → kho → đoạn liên quan        | Embedding · Ollama | Không qua Alibaba                       |
-| 3b  | Diễn giải, mâu thuẫn | Đọc lô ứng viên                      | Chat · Alibaba     | Lô quá dài → bỏ lượt, đánh dấu thiếu    |
-| 4   | Gom hiểu yêu cầu     | Diễn giải và mâu thuẫn đã có         | Chat · Alibaba     | Ra bản hiểu yêu cầu. SRS do engine ghép |
-| 5   | Gate 1               | BA → PO trên tab Duyệt               | Người duyệt        | Tech không trong chuỗi này              |
-| 6   | SRS baseline         | Đầu vào lập kế hoạch                 | Không LLM          | Màn yêu cầu chỉ đọc                     |
+| Bước | Dữ liệu đầu vào cụ thể | Kết quả |
+| --- | --- | --- |
+| Tiếp nhận | Tên, mục tiêu, phạm vi và nhóm người dùng dự kiến của dự án. Từ đề bài hoặc workbook đã nhập, đọc các dòng yêu cầu khách hàng, FR, NFR, luật nghiệp vụ, tác nhân, luồng sử dụng và tài liệu tham chiếu nếu có. | Snapshot của lần chạy |
+| Chuẩn hóa FR | Mã yêu cầu, mã đề bài nghiệp vụ liên quan, mô tả hành vi, module hoặc phạm vi chức năng, tác nhân, ưu tiên, điều kiện chấp nhận và ghi chú/ràng buộc của khách hàng nếu có. Với nguồn đã có FR, đọc các dòng FR tương ứng. | FR để phân tích và các tín hiệu trích từ từng dòng |
+| Truy hồi ngữ nghĩa | Nội dung đề bài, mô tả FR, tiêu chí chấp nhận, các đoạn dẫn chứng và các mục SRS có trong snapshot như NFR và use case. Kho truy hồi còn có thể chứa định nghĩa kỹ năng, chỉ số và lịch sử vai trò để lọc theo mục đích từng lượt. | Các đoạn văn liên quan kèm mã nguồn |
+| Diễn giải và rà mâu thuẫn | Mã FR, tên, mô tả hành vi, module, tác nhân và tiêu chí chấp nhận. Kèm tín hiệu đã trích từ các dòng FR và đoạn dẫn chứng được chọn cho các FR đang xét. | Diễn giải, chỗ mơ hồ, quan hệ và mâu thuẫn cần rà |
+| Tổng hợp hiểu yêu cầu | Các diễn giải theo mã FR, tín hiệu và quan hệ giữa FR, chỗ mơ hồ, mâu thuẫn và mã dẫn chứng từ bước trước. | Năng lực, câu hỏi mở và khoảng trống yêu cầu |
+| Ghép SRS và backlog đề xuất | Các mục mục tiêu, phạm vi, tác nhân, quy tắc, FR, NFR, use case, quy trình và thực thể dữ liệu từ bảng dưới. Phần backlog dùng FR đã phân tích, định danh Epic và liên kết Story với FR. | SRS và backlog đề xuất |
+| Gate 1 | SRS và backlog đề xuất, các mục còn thiếu hoặc mâu thuẫn cần xem xét, và quyết định của BA rồi PO. | SRS baseline và backlog đã duyệt dùng cho HOW |
 
-
-
+| Phần trong SRS | Dữ liệu phần đó đọc |
+| --- | --- |
+| Mục tiêu nghiệp vụ | Mục tiêu dự án, vấn đề cần giải quyết, kết quả hoặc lợi ích mong muốn, mô tả phạm vi, mã và tiêu đề đề bài nghiệp vụ, cùng các FR và dẫn chứng được chọn. |
+| Phạm vi | Tên và mục tiêu dự án, mô tả phạm vi tổng thể, các mục trong và ngoài phạm vi đã khai, mã và mô tả FR liên quan. |
+| Tác nhân | Nhóm người dùng dự kiến, tên tác nhân ở từng FR và mã FR tương ứng. |
+| Quy tắc nghiệp vụ | Các dòng quy tắc đã nhập nếu có, điều kiện hoặc giới hạn nêu trong đề bài, mô tả FR, tiêu chí chấp nhận và dẫn chứng liên quan. |
+| Yêu cầu chức năng (FR) | Mô tả hành vi, mã yêu cầu và đề bài nghiệp vụ liên quan, tác nhân, module, mức ưu tiên, điều kiện chấp nhận, ghi chú và ràng buộc của khách hàng. |
+| Yêu cầu phi chức năng (NFR) | Mã NFR, thuộc tính chất lượng, mô tả yêu cầu, ngưỡng cần đạt, mức ưu tiên, nền tảng và phạm vi dự án. |
+| Use case | Dòng use case đã nhập nếu có, tác nhân, hành vi, tiêu chí chấp nhận từ FR và mô tả luồng hoặc ngoại lệ trong nguồn. Bước này chờ kết quả FR. |
+| Quy trình nghiệp vụ | Dòng quy trình đã nhập nếu có, mô tả trình tự nghiệp vụ, người thực hiện, điều kiện và các bước chuyển trong đề bài hoặc dẫn chứng. |
+| Thực thể dữ liệu | Tên, mục tiêu, phạm vi dự án, module từ FR, các đối tượng dữ liệu và thao tác được nhắc trong mô tả FR, tiêu chí chấp nhận hoặc dẫn chứng. Bước này chờ kết quả FR. |
 
 ### Bước 3 — embedding và chat
 
 ```mermaid
 flowchart TD
-  snap["Đoạn trong snapshot"] --> emb["Embedding · Ollama"]
+  snap["Mô tả FR, tiêu chí chấp nhận và đoạn dẫn chứng"] --> emb["Embedding · Ollama"]
   emb --> store["Kho vector"]
   store --> ret["Lấy đoạn liên quan"]
-  fr["Ứng viên + tín hiệu"] --> batch["Lô gửi chat"]
+  fr["Mã FR, hành vi, tác nhân, tiêu chí chấp nhận và tín hiệu đã trích"] --> batch["Các FR đang xét và đoạn dẫn chứng được chọn"]
   ret --> batch
   batch --> long{"Prompt quá dài?"}
   long -->|Có| skip["Bỏ lượt · đánh dấu thiếu · không bịa"]
@@ -219,67 +210,35 @@ Duyệt Gate 2 là baseline kế hoạch. Sang Development là bước chuyển 
 
 ### Lập kế hoạch giao hàng
 
-Chỉ WBS gọi chat Alibaba; tám hạng mục sau là luật. Lỗi chat → dựng WBS bằng luật. Architecture và ProjectPlan không tự chốt.
-
 ```mermaid
 flowchart TD
-  approved["SRS baseline · Không LLM"]
-  wbs["WBS · Chat · Alibaba · lỗi thì luật"]
-  dep["Phụ thuộc · Không LLM · luật"]
-  arch["Kiến trúc · Không LLM · không tự chốt"]
-  risk["Rủi ro · Không LLM · luật"]
-  effort["Ước lượng effort · Không LLM · luật"]
-  seq["Thứ tự · Không LLM · luật"]
-  match["Phân bổ · Không LLM · luật"]
-  sched["Lịch · Không LLM · luật"]
-  plan["Kế hoạch · Không LLM · không tự chốt"]
-  gate2["Gate 2: PM → PO · Không LLM · người duyệt"]
-  reject2["Từ chối → thực thi lại từ WBS"]
-
-  approved --> wbs --> dep --> arch --> risk --> effort --> seq --> match --> sched --> plan --> gate2
-  gate2 -->|Duyệt| ready["Baseline kế hoạch · bước tiếp Development / board"]
-  gate2 -->|Từ chối| reject2 --> wbs
+  approved["SRS và backlog đã duyệt ở Gate 1"] --> wbs["WBS · đề xuất task bằng LLM"]
+  wbs --> dep["Phụ thuộc"]
+  wbs --> quality["Kế hoạch kiểm thử"]
+  wbs --> risk["Rủi ro từ yêu cầu"]
+  dep --> riskdep["Rủi ro từ phụ thuộc"]
+  quality --> effort["Effort"]
+  riskdep --> effort
+  effort --> sched["Phân bổ, năng lực và đường găng"]
+  dep --> sched
+  sched --> sprint["Đề xuất Story vào sprint"]
+  sprint --> plan["Tổng hợp kế hoạch"]
+  risk --> plan
+  plan --> gate2["Gate 2 · PM → PO"]
 ```
 
+| Bước | Dữ liệu đầu vào cụ thể | Kết quả |
+| --- | --- | --- |
+| WBS | Epic và Story đã duyệt (mã, tên, liên kết cha và mã FR). Với FR liên quan, đọc tên, mô tả hành vi, tiêu chí chấp nhận, quy tắc nghiệp vụ, ràng buộc kỹ thuật, tích hợp và thực thể dữ liệu có trong nguồn. | Task và subtask theo Story |
+| Phụ thuộc | Mã và tên task lá, mô tả, đầu ra, vùng việc, mã FR nguồn, các quan hệ `dependsOn` đã có và nội dung FR được các task dẫn chiếu. | Cặp task trước/sau và căn cứ phụ thuộc |
+| Kiểm thử | Mô tả và tiêu chí chấp nhận của FR, use case và các luồng của chúng, nội dung quy tắc nghiệp vụ, chỉ tiêu NFR, mô tả giao diện/API và tên môi trường kiểm thử nếu có. | Đề xuất phạm vi và hạng mục kiểm thử |
+| Rủi ro | Mã, tên và mô tả FR, năng lực có độ phức tạp cao, khoảng trống đã phát hiện, tín hiệu kiến trúc nếu có, các cạnh phụ thuộc và quan hệ chặn giữa task. | Danh sách rủi ro, xác suất và mức ảnh hưởng |
+| Effort | Mã, tên, vùng việc, vai trò gợi ý và số giờ hiện có của từng task/subtask lá. Kèm danh mục vai trò được phép, tổng giờ WBS theo vai trò, số liệu lịch sử và trần effort nếu có. Bước này chạy sau kiểm thử và rủi ro phụ thuộc. | Số giờ ước lượng và vai trò cho từng task lá |
+| Phân bổ và tính lịch | Task lá, vai trò/kỹ năng cần, số giờ ước lượng và cạnh phụ thuộc. Kèm danh sách nhân sự, vai trò, kỹ năng, giờ đã đặt, giờ họp, ngày bắt đầu, hạn dự án, lịch làm việc và ngày nghỉ. | Người phù hợp, năng lực, mốc thực hiện và đường găng |
+| Xếp Story vào sprint | Mã Story, độ ưu tiên, danh sách task con và giờ ước lượng, cạnh phụ thuộc, mốc đường găng, ngày bắt đầu/kết thúc và sức chứa từng sprint, cùng các xung đột năng lực đã phát hiện. | Đề xuất Story vào sprint |
+| Tổng hợp và Gate 2 | Cây WBS, cạnh phụ thuộc, rủi ro, kế hoạch kiểm thử, effort, đề xuất nhân sự, lịch, sức chứa và Story theo sprint. PM rồi PO xem bản kế hoạch và ghi quyết định. | Kế hoạch đề xuất, sau khi duyệt thành baseline kế hoạch |
 
-
-
-| Bước      | Đầu vào                                                   | Ra                                                                    | Chốt                             |
-| --------- | --------------------------------------------------------- | --------------------------------------------------------------------- | -------------------------------- |
-| WBS       | FR rút gọn + năng lực                                     | Work package. Lỗi thì cây theo luật                                   | Tự ghi                           |
-| Phụ thuộc | Đặc tả trong SRS, rồi quan hệ đã khai, rồi cùng vùng việc | Quan hệ trước sau                                                     | Tự ghi                           |
-| Kiến trúc | Năng lực và khoảng trống                                  | Thành phần theo lớp: giao diện, API, dữ liệu, hạ tầng                 | Không tự chốt                    |
-| Rủi ro    | Năng lực phức tạp cao, khoảng trống, kiến trúc, phụ thuộc | Rủi ro. Mức = xác suất nhân ảnh hưởng                                 | Luật ghi                         |
-| Effort    | Vùng việc, tiêu chí chấp nhận, độ phức tạp năng lực       | Số giờ ước lượng                                                      | Tự ghi                           |
-| Thứ tự    | Phụ thuộc + effort                                        | Thứ tự làm                                                            | Tự ghi                           |
-| Phân bổ   | Vai, kỹ năng, quỹ giờ trong snapshot                      | Người gợi ý                                                           | Tự ghi, không phải chat          |
-| Lịch      | Số giờ, thứ tự, ngày làm việc                             | Mốc thời gian. Trần 8 giờ mỗi ngày, bỏ ngày nghỉ, san theo đường găng | Luật ghi                         |
-| Kế hoạch  | Các bước trên                                             | Bản kế hoạch                                                          | Không tự chốt. Gate 2: PM rồi PO |
-
-
-
-
-### Lập kế hoạch — chi tiết
-
-
-
-### WBS
-
-```mermaid
-flowchart TD
-  srs["SRS baseline"] --> chat["Chat · Alibaba · FR rút gọn + năng lực"]
-  chat --> ok{"Thành công?"}
-  ok -->|Có| wp["Work package"]
-  ok -->|Không| law["Luật"]
-  wp --> rest["Phụ thuộc → … → kế hoạch · luật"]
-  law --> rest
-  rest --> g2["Gate 2: PM → PO"]
-  g2 -->|Từ chối| chat
-```
-
-
-
-
+WBS, phụ thuộc, rủi ro, kiểm thử, effort và đề xuất Story vào sprint có bước gọi LLM. Phép tính năng lực, lịch, đường găng và tổng hợp kết quả do hệ thống thực hiện.
 
 ### Workbook Excel
 
@@ -366,9 +325,9 @@ Không có pipeline xây dựng và phát hành trong ứng dụng.
 | Chỗ                                                                            | Người bấm            | LLM                                                       |
 | ------------------------------------------------------------------------------ | -------------------- | --------------------------------------------------------- |
 | Wizard tạo dự án bằng AI, chọn nguồn                                           | BA / người tạo       | Không. Chọn file chưa gọi chat                            |
-| Khởi chạy phân tích (tab Theo dõi hoặc panel phân tích)                        | BA                   | Có. Chat Alibaba trên FR trong snapshot                   |
+| Khởi chạy phân tích (tab Theo dõi hoặc panel phân tích)                        | BA                   | Có. Chat Alibaba đọc các trường theo từng phần SRS                   |
 | Tab Duyệt, Gate 1 và Gate 2                                                    | BA rồi PO; PM rồi PO | Không. Người duyệt                                        |
-| Khởi chạy lại kế hoạch                                                         | PM                   | Có ở WBS (chat Alibaba). Các bước sau là luật             |
+| Khởi chạy lại kế hoạch                                                         | PM                   | Có. Xem các bước dùng LLM trong phần lập kế hoạch             |
 | Gợi ý artifact từ phân tích (modal, người chọn rồi xác nhận)                   | PM                   | Không chat Alibaba. Seed từ phân tích, người nhận mới ghi |
 | Quản trị, import nhân sự Excel, trang chủ, tài liệu, trang cá nhân, ô tìm kiếm | —                    | Không form LLM                                            |
 
@@ -447,7 +406,7 @@ Trình duyệt không gọi LLM. Nút khởi chạy nằm ở không gian Dự �
 1. Chat và embedding: [Cấu hình hiện tại](#cấu-hình-hiện-tại), [Chat Alibaba và embedding Ollama](#chat-alibaba-và-embedding-ollama).
 2. Điều phối LangGraph: [Cấu hình hiện tại](#cấu-hình-hiện-tại).
 3. Cách che email và số điện thoại: [Chat Alibaba và embedding Ollama](#chat-alibaba-và-embedding-ollama).
-4. WBS và tám bước luật: [Lập kế hoạch giao hàng](#lập-kế-hoạch-giao-hàng).
+4. Đầu vào từng bước lập kế hoạch: [Lập kế hoạch giao hàng](#lập-kế-hoạch-giao-hàng).
 5. Gate 1: [Phân tích yêu cầu](#phân-tích-yêu-cầu). Gate 2: [Lập kế hoạch giao hàng](#lập-kế-hoạch-giao-hàng). Đổi tài khoản: [Khi nào · Ai](#khi-nào--ai).
 6. Data Gate: [Phân tích yêu cầu](#phân-tích-yêu-cầu).
 7. Baseline kế hoạch rồi sang Development: [Sang Planning](#sang-planning), [Sang Phase 2](#sang-phase-2).
@@ -457,18 +416,9 @@ Trình duyệt không gọi LLM. Nút khởi chạy nằm ở không gian Dự �
 
 ## Chỗ LLM đọc và viết
 
-
-| Việc               | Đọc                          | Viết              | Chạy bằng          |
-| ------------------ | ---------------------------- | ----------------- | ------------------ |
-| Diễn giải yêu cầu  | Tiêu đề, mô tả, tín hiệu     | Diễn giải         | Chat · Alibaba     |
-| Mâu thuẫn          | Ứng viên, quan hệ            | Điểm xung đột     | Chat · Alibaba     |
-| Gom hiểu yêu cầu   | Kết quả trên                 | Bản hiểu yêu cầu  | Chat · Alibaba     |
-| SRS đề xuất        | Bản hiểu yêu cầu + tab nguồn | Bộ SRS đề xuất    | Luật · engine ghép |
-| WBS                | FR rút gọn, năng lực         | Work package      | Chat · Alibaba     |
-| Truy hồi ngữ nghĩa | Đoạn trong snapshot          | Vector kho nội bộ | Embedding · Ollama |
-
-
-
+- **WHAT.** Các lượt phân tích FR đọc mã, mô tả hành vi, tác nhân, tiêu chí chấp nhận và dẫn chứng được chọn. Lượt tổng hợp đọc diễn giải theo mã FR, quan hệ, chỗ mơ hồ và mâu thuẫn. Các phần SRS còn lại đọc những trường tương ứng trong [bảng đầu vào phân tích](#phân-tích-yêu-cầu--chi-tiết).
+- **HOW.** WBS đọc Epic, Story và FR. Các lượt đề xuất phụ thuộc, rủi ro, kiểm thử, effort và sprint đọc từng nhóm trường trong [bảng đầu vào lập kế hoạch](#lập-kế-hoạch-giao-hàng).
+- **Embedding Ollama.** Đọc văn bản từ các dòng yêu cầu, tiêu chí chấp nhận và dẫn chứng trong snapshot để tạo vector truy hồi.
 
 ## Không gian ứng dụng khác
 
@@ -491,6 +441,11 @@ Trình duyệt không gọi LLM. Nút khởi chạy nằm ở không gian Dự �
 >
 > **NFR trong ví dụ:** một sinh viên đăng ký ≤ 5 giây (điều kiện bình thường); email ≤ 1 phút. Yêu cầu 500 người cùng lúc là NFR hiệu năng riêng — không thuộc phạm vi chứng minh của luồng AI phân tích / lập kế hoạch.
 
+### Dữ liệu đi qua hai giai đoạn
+
+1. **WHAT.** FR đăng ký học phần đọc tác nhân **Sinh viên**, hành vi **đăng ký vào lớp học phần** và các điều kiện **đang mở đăng ký, còn chỗ, không trùng lịch, tối đa 25 tín chỉ**. Phần NFR đọc chỉ tiêu **đăng ký ≤ 5 giây** và **email xác nhận ≤ 1 phút**. Phần dữ liệu đọc các đối tượng **Sinh viên**, **Học phần** và **Lớp học phần**, cùng các thuộc tính như **mã SV**, **số tín chỉ**, **sĩ số tối đa** và **lịch học**.
+2. **HOW.** Nếu Story **Đăng ký học phần** đã được duyệt và liên kết với FR trên, WBS nhận tên Story, mô tả FR và các điều kiện chấp nhận để đề xuất các task như **kiểm tra trùng lịch** và **lưu kết quả đăng ký**. Kiểm thử đọc điều kiện **lớp đã đủ sĩ số** và chỉ tiêu **≤ 5 giây**. Xếp lịch đọc **giờ ước lượng của các task**, **cạnh phụ thuộc giữa task**, **ngày làm việc** và **số giờ nhân sự còn khả dụng**. Các giá trị về nhân sự và lịch đến từ dữ liệu lập kế hoạch của dự án.
+
 
 
 ### Sơ đồ
@@ -507,8 +462,8 @@ flowchart TD
   g1["Gate 1: BA → PO"]
   srs["SRS baseline"]
   how["PM khởi chạy lập kế hoạch"]
-  wbs["WBS · Chat · Alibaba · lỗi thì luật"]
-  rest["Phụ thuộc → kế hoạch · luật"]
+  wbs["WBS từ Epic và Story đã duyệt · Chat · Alibaba"]
+  rest["Phụ thuộc, kiểm thử, rủi ro, effort, lịch và sprint"]
   g2["Gate 2: PM → PO"]
   ready["Baseline kế hoạch"]
   next["Bước tiếp: Development / board · Không LLM"]
@@ -533,7 +488,7 @@ flowchart TD
 | 5   | Có đề xuất             | BA → PO  | Duyệt    | Gate 1                                                     | Người duyệt        |
 | 6   | PO duyệt               | —        | —        | SRS baseline                                               | Không LLM          |
 | 7   | Khởi chạy lập kế hoạch | PM       | Theo dõi | WBS                                                        | Chat · Alibaba     |
-| 8   | Lập kế hoạch           | Hệ thống | Nền      | Phụ thuộc → lịch → kế hoạch                                | Luật               |
+| 8   | Lập kế hoạch           | Hệ thống | Nền      | Phụ thuộc, kiểm thử, rủi ro, effort, lịch và sprint         | Chat và tính toán  |
 | 9   | Có kế hoạch            | PM → PO  | Duyệt    | Gate 2                                                     | Người duyệt        |
 | 10  | Sau baseline kế hoạch  | Dev / QA | Board    | Kéo thẻ, TC, Confirm Done                                  | Không LLM          |
 

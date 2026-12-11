@@ -86,6 +86,11 @@ function castMatchObjectIds(match, toOid) {
 
 const OVERDUE_ITEMS_LIMIT = 8;
 
+function resolveOverdueProjectId(row, projectIdByBoardId) {
+  const boardId = String(row?.boardId || '');
+  return projectIdByBoardId.get(boardId) || String(row?.projectId || '');
+}
+
 /**
  * @param {unknown[]} rows
  * @param {Map<string, string>} titleById — boardId → board title
@@ -110,7 +115,7 @@ function formatOverdueItems(
       if (!id) return null;
       const boardId = row.boardId ? String(row.boardId) : '';
       const due = row.dueDate ? new Date(row.dueDate) : null;
-      const projectId = (boardId && pidByBoard.get(boardId)) || '';
+      const projectId = resolveOverdueProjectId(row, pidByBoard);
       const identity = projectId ? projects.get(projectId) : null;
       return {
         id: String(id),
@@ -139,5 +144,6 @@ module.exports = {
   buildDashboardVisibilityMatch,
   castMatchObjectIds,
   OVERDUE_ITEMS_LIMIT,
+  resolveOverdueProjectId,
   formatOverdueItems,
 };
